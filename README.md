@@ -32,6 +32,7 @@ If your system asks for reduced motion, the shaking, rippling, flying turf and w
 - `src/effects.js`: dust, flying turf, splashes, worms and the start of each ripple
 - `src/mesh.js`: turns outlines into slabs of ground
 - `src/minimap.js`: the flat map and its jelly
+- `src/treats.js`: what pops up as the ripple goes by, and the food fights
 - `src/facts.js`: the one-line comparisons you get when a country lands
 - `src/sound.js`: the noises, all generated in the browser
 - `src/geo.js`: the map maths
@@ -45,6 +46,17 @@ The satellite, city lights and height maps in `textures/` are NASA Earth Observa
 - `height.jpg`: `bmng/topography/gebco_08_rev_elev_5400x2700.jpg`
 
 The clouds are made up by a shader when the page loads.
+
+## Treats and food fights
+
+As the ripple from a landing passes over a country, something its people are fond of pops up. We're after what you'd buy from a hatch on the way home, not the postcard rack. `data/treats.csv` is the whole list, one per line, and it's meant to be edited: open it in a spreadsheet, or a text editor. Corrections from people who live there beat anything we found on the web.
+
+- `country` has to match a name in `data/countries.json`. Every country needs at least one treat, and `npm test` checks.
+- `what` explains it to a seven-year-old, and `wikipedia` is the title of an English Wikipedia page, if there is one.
+- `place` is an optional latitude and longitude, for things that belong to one part of a country.
+- `source` and `note` say where it came from, and what still needs checking. `shared` and the places are mostly unchecked.
+
+`data/fights.csv` lists the food fights. The rule: if both sides would laugh, they throw it. If not, they share it.
 
 ## Where the borders come from
 

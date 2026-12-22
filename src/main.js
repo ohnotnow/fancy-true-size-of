@@ -10,6 +10,7 @@ import { buildCountry, buildRibbon } from './mesh.js';
 import { MiniMap } from './minimap.js';
 import * as shaders from './shaders.js';
 import * as sound from './sound.js';
+import { parseCsv, Treats } from './treats.js';
 
 const MAP_COLOURS = ['#e8998d', '#f2d388', '#a9c99a', '#e6b17e', '#c5a3c9', '#f0e2b6', '#8fc1b5'];
 const SEA_LEVEL = 0.9965; // just low enough to give every coast a bit of an edge
@@ -44,7 +45,10 @@ async function loadMap(file, colorSpace) {
   return texture;
 }
 const sharp = !isPhone && renderer.capabilities.maxTextureSize >= 8192;
-const [response, day, night, height] = await Promise.all([
+const readCsv = async (path) => parseCsv(await (await fetch(path)).text());
+const [treatList, fightList, response, day, night, height] = await Promise.all([
+  readCsv('data/treats.csv'),
+  readCsv('data/fights.csv'),
   fetch('data/countries.json'),
   loadMap(sharp ? 'day-8k.jpg' : 'day-4k.jpg', THREE.SRGBColorSpace),
   loadMap('night.jpg', THREE.SRGBColorSpace),
@@ -105,6 +109,7 @@ const countries = (await response.json()).map(({ name, colour, people, polygons 
     turn: mesh.quaternion, // how far it has been moved from home
     height: 0,
     level: 0, // later drops sit a whisker higher, so they cover earlier ones
+    hit: 0, // seconds left to wobble after being hit by flying food
     wobble: { spread: 0, spreadSpeed: 0, flop: 0, flopSpeed: 0, flopRest: 0, ripple: 0, phase: 0 },
     moved: false,
     on: [], // what it's sitting on, if it has been dropped on something
@@ -115,6 +120,17 @@ const countries = (await response.json()).map(({ name, colour, people, polygons 
 });
 const miniMap = new MiniMap(mapButton.querySelector('canvas'), countries, { calm });
 const effects = new Effects(globe, { calm });
+const treatPanel = document.querySelector('#found');
+treatPanel.open = innerWidth > innerHeight; // there's no room for the list on a phone until you ask for it
+const treats = new Treats({
+  treats: treatList, fights: fightList, countries, canvas, camera, globe, calm,
+  layer: document.querySelector('#treats'),
+  panel: treatPanel,
+  chime: sound.chime,
+  splat: sound.splat,
+  announce: (words) => { announcer.textContent = words; },
+  onHit: (country) => { country.hit = 1.5; splat(country, 0.35); },
+});
 
 // The glowing outline: made the first time a country needs one.
 function glowOf(country) {
@@ -373,6 +389,7 @@ function tearOut(country) {
   landing.geometry = country.glow.geometry;
   shadow.visible = true;
   factLabel.textContent = '';
+  treats.clear();
   aimedFrom = '';
   effects.tear(country, country.power);
   if (!calm()) shake = 0.3 + 0.4 * country.power;
@@ -389,12 +406,11 @@ const hangHeight = ({ area }) => (0.15 * (0.35 + 0.65 * Math.min(1, Math.sqrt(ar
 const spanOf = (c) => Math.min(0.5, Math.sqrt(c.area / Math.PI));
 
 // Hits the ground: spreads out, edges slap down, and a ripple runs through it.
-function splat(c) {
-  c.wobble.spreadSpeed += 3.4;
-  c.wobble.flopSpeed -= 0.9 * spanOf(c);
-  c.wobble.ripple = 0.085 * spanOf(c);
+function splat(c, force = 1) {
+  c.wobble.spreadSpeed += 3.4 * force;
+  c.wobble.flopSpeed -= 0.9 * spanOf(c) * force;
+  c.wobble.ripple = 0.085 * spanOf(c) * force;
   c.wobble.phase = 0;
-  bobTime = 0;
 }
 
 // Two springs and a ripple. They always settle back to nothing, so its size stays honest.
@@ -494,12 +510,14 @@ function land() {
   effects.impact(country, power, wet);
   if (!calm()) {
     bob = 0.15 + 0.85 * power;
+    bobTime = 0;
     splat(country);
   }
   sound.land(power, wet);
   miniMap.plop(power);
   factLabel.textContent = factAbout(country, found);
   announcer.textContent = factLabel.textContent;
+  treats.launch(country);
 }
 
 function tap(x, y) {
@@ -673,6 +691,12 @@ function moveCountries(dt) {
     const busy = c === ripping || c === held || c === falling;
     if (!busy && c !== hovered && c.height) c.height = c.height < 0.0002 ? 0 : c.height * Math.exp(-12 * dt);
     let height = c.height;
+    if (c.hit > 0 && !c.moved) {
+      c.hit -= dt;
+      jiggle(c, dt);
+      height += Math.abs(c.wobble.ripple) + Math.max(0, c.wobble.flop) * 1.9;
+      if (c.hit <= 0) c.jelly.uJelly.value.set(0, 0, 0, 0);
+    }
     if (c.moved) {
       jiggle(c, dt);
       const fresh = busy ? 1 : Math.exp(-0.9 * (c.landed += dt));
@@ -777,6 +801,7 @@ renderer.setAnimationLoop((now) => {
   moveCountries(dt);
   moveWorms(dt);
   effects.update(dt);
+  treats.update(dt);
   const name = (ripping ?? held ?? falling ?? hovered)?.name ?? '';
   if (nameLabel.textContent !== name) nameLabel.textContent = name;
 
@@ -798,4 +823,4 @@ renderer.setAnimationLoop((now) => {
 });
 
 // Handy for poking at things from the browser console.
-globalThis.app = { countries, view, miniMap, renderer, effects, shared, pickUp, letGo, countryAt, below: () => below, holding: () => held?.name ?? null, sharpness: () => sharpness };
+globalThis.app = { treats, countries, view, miniMap, renderer, effects, shared, pickUp, letGo, countryAt, below: () => below, holding: () => held?.name ?? null, sharpness: () => sharpness };

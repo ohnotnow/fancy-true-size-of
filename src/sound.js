@@ -90,6 +90,18 @@ export const tear = ready((power) => {
   noise({ from: 2600, to: 300, seconds: 0.35 + 0.4 * power, shape: [[0.01, 0.55], [0.1, 0.25], [0.35 + 0.4 * power, 0]] });
 });
 
+// A little tune as the treats pop up: each one is the next note along.
+const NOTES = [523, 587, 659, 784, 880, 1047, 1175, 1319];
+export const chime = ready((n) => {
+  const pitch = NOTES[(n * 3) % NOTES.length];
+  tone({ type: 'triangle', from: pitch * 0.94, to: pitch, seconds: 0.45, level: 0.13, slide: 0.08 });
+});
+
+export const splat = ready(() => {
+  noise({ from: 1700 + Math.random() * 900, to: 160, seconds: 0.16, shape: [[0.006, 0.5], [0.16, 0]], q: 1.5 });
+  tone({ from: 260 + Math.random() * 120, to: 80, seconds: 0.13, level: 0.3 });
+});
+
 export const fall = ready((power, seconds) => {
   tone({ from: 900 - 400 * power, to: 230 - 110 * power, seconds, level: 0.22, slide: 1 }); // a cartoon whistle
 });

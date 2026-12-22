@@ -22,9 +22,16 @@
   <p id="name" aria-hidden="true"></p>
   <p id="announcer" class="unseen" aria-live="polite"></p>
   <p id="loading" role="status">Fetching the planet</p>
+  <div id="treats" aria-hidden="true"></div>
   <p id="below" aria-hidden="true" hidden></p>
   <button id="sound" type="button">Sound is on</button>
-  <p id="fact"></p>
+  <div id="facts">
+    <p id="fact"></p>
+    <details id="found" hidden>
+      <summary>What was that?</summary>
+      <ul></ul>
+    </details>
+  </div>
   <aside>
     <button id="map" type="button" aria-expanded="false" aria-label="Flat map, bigger">
       <canvas></canvas>
