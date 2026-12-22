@@ -137,15 +137,15 @@ export class MiniMap {
     this.jelly.target = flatten(this.jelly.country, m, this.jelly.target.lon);
   }
 
-  plop() {
+  plop(power) {
     const { jelly } = this;
     jelly.held = false;
     if (this.calm()) return;
-    this.ripple = { y: jelly.target.y, t: 0 };
+    this.ripple = { y: jelly.target.y, t: 0, size: 0.008 + 0.055 * power };
     for (const { xy, speed } of jelly.rings) {
       for (let i = 0; i < xy.length; i += 2) {
-        speed[i] += (xy[i] - jelly.target.lon) * 6;
-        speed[i + 1] -= (xy[i + 1] - jelly.target.y) * 6;
+        speed[i] += (xy[i] - jelly.target.lon) * (4 + 5 * power);
+        speed[i + 1] -= (xy[i + 1] - jelly.target.y) * (4 + 5 * power);
       }
     }
   }
@@ -213,17 +213,17 @@ export class MiniMap {
     whole.drawImage(this.base.canvas, 0, 0);
     if (this.jelly) {
       const { country, rings, target } = this.jelly;
-      this.paint(whole, toPaths({ ...target, rings }), { fill: country.css, width: 2 });
+      this.paint(whole, toPaths({ ...target, rings }), { fill: country.css, stroke: '#ff6a13', width: 3 });
     }
     if (!this.ripple) { ctx.drawImage(whole.canvas, 0, 0); return; }
 
     // A proper dist-scroller: slide each scanline sideways by a sine wave.
-    const { y, t } = this.ripple;
+    const { y, t, size: strength } = this.ripple;
     const from = ((TOP - y) / (TOP - BOTTOM)) * h;
     for (let row = 0; row < h; row++) {
       const away = Math.abs(row - from) / h;
       const arrived = Math.max(0, Math.min(1, (t * 1.8 - away) * 8));
-      const size = w * 0.03 * arrived * Math.exp(-3 * t - 1.5 * away);
+      const size = w * strength * arrived * Math.exp(-3 * t - 1.5 * away);
       const x = Math.round(size * Math.sin(28 * away - 24 * t));
       ctx.drawImage(whole.canvas, 0, row, w, 1, x, row, w, 1);
       if (x) ctx.drawImage(whole.canvas, 0, row, w, 1, x > 0 ? x - w : x + w, row, w, 1);

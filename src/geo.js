@@ -35,7 +35,61 @@ export function prepareRing(coords) {
       seam.push(onSeam);
     }
   });
-  return { v: Float64Array.from(v), seam };
+  return { v: Float64Array.from(v), seam, ...surround(v) };
+}
+
+// The middle of a ring, and the cosine of the angle to its furthest point.
+function surround(v) {
+  const sum = [0, 0, 0];
+  v.forEach((n, i) => { sum[i % 3] += n; });
+  const length = Math.hypot(...sum) || 1;
+  const middle = sum.map((n) => n / length);
+  let reach = 1;
+  for (let i = 0; i < v.length; i += 3) {
+    reach = Math.min(reach, middle[0] * v[i] + middle[1] * v[i + 1] + middle[2] * v[i + 2]);
+  }
+  return { middle, reach };
+}
+
+// Stand at `p` and turn to follow the ring all the way round. If you end up having
+// turned full circle, you're inside it. Works anywhere, poles included.
+function goesRound({ v, middle, reach }, [px, py, pz]) {
+  if (middle[0] * px + middle[1] * py + middle[2] * pz < reach) return false;
+  const across = Math.abs(py) < 0.9 ? [pz, 0, -px] : [0, -pz, py];
+  const size = Math.hypot(...across);
+  const [ax, ay, az] = across.map((n) => n / size);
+  const [bx, by, bz] = [py * az - pz * ay, pz * ax - px * az, px * ay - py * ax];
+  const bearing = (i) => Math.atan2(v[i] * bx + v[i + 1] * by + v[i + 2] * bz, v[i] * ax + v[i + 1] * ay + v[i + 2] * az);
+  let turned = 0;
+  let last = bearing(v.length - 3);
+  for (let i = 0; i < v.length; i += 3) {
+    const next = bearing(i);
+    turned += wrap(next - last);
+    last = next;
+  }
+  return Math.abs(turned) > Math.PI;
+}
+
+// Is this spot part of the country? The first ring is the coast, any others are holes.
+export const covers = (polygons, p) =>
+  polygons.some(([coast, ...holes]) => goesRound(coast, p) && !holes.some((hole) => goesRound(hole, p)));
+
+// How many times too big a country looks on a Mercator map, compared with the equator.
+export function mapStretch(polygons, area) {
+  let total = 0;
+  for (const rings of polygons) {
+    rings.forEach(({ v }, r) => {
+      const { xy, turns } = mercatorRing(v, [1, 0, 0, 0, 1, 0, 0, 0, 1], lonOf(v));
+      if (turns) total = Infinity;
+      let sum = 0;
+      for (let i = 0; i < xy.length; i += 2) {
+        const j = (i + 2) % xy.length;
+        sum += xy[i] * xy[j + 1] - xy[j] * xy[i + 1];
+      }
+      total += (Math.abs(sum) / 2) * (r ? -1 : 1);
+    });
+  }
+  return total / area;
 }
 
 // Rotates a ring by `m` (3x3, row by row) and flattens it to Mercator x,y in radians.

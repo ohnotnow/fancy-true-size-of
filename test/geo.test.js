@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { Matrix4, Vector3 } from 'three';
-import { mercatorRing, prepareRing, RAD } from '../src/geo.js';
+import { covers, mapStretch, mercatorRing, prepareRing, RAD, toVec } from '../src/geo.js';
 import { buildCountry } from '../src/mesh.js';
 
 const countries = JSON.parse(readFileSync(new URL('../data/countries.json', import.meta.url), 'utf8'));
@@ -53,4 +53,23 @@ test('only Antarctica goes round a pole', () => {
   const round = countries.filter(({ polygons }) =>
     polygons.flat().some((ring) => mercatorRing(prepareRing(ring).v, STILL, 0).turns));
   assert.deepEqual(round.map((c) => c.name), ['Antarctica']);
+});
+
+// Spots that would catch out a careless test: a country with a hole in it, the date line, and a pole.
+for (const [name, lon, lat, expected] of [
+  ['Botswana', 24, -22, true], ['South Africa', 24, -22, false],
+  ['Lesotho', 28.3, -29.5, true], ['South Africa', 28.3, -29.5, false], ['South Africa', 26, -29, true],
+  ['Russia', 179, 67, true], ['Russia', -175, 66.5, true], ['Antarctica', 0, -90, true], ['Antarctica', 0, 90, false],
+  ['Australia', -46, 25, false],
+]) {
+  test(name + (expected ? ' includes ' : ' leaves out ') + lat + ', ' + lon, () => {
+    assert.equal(covers(prepared(name), toVec(lon, lat)), expected);
+  });
+}
+
+test('flat maps stretch Greenland a lot, Kenya hardly at all, and Antarctica for ever', () => {
+  const stretch = (name) => mapStretch(prepared(name), buildCountry(prepared(name)).area);
+  assert.ok(stretch('Greenland') > 8 && stretch('Greenland') < 18, 'was ' + stretch('Greenland'));
+  assert.ok(Math.abs(stretch('Kenya') - 1) < 0.02);
+  assert.equal(stretch('Antarctica'), Infinity);
 });

@@ -1,0 +1,59 @@
+// The little factoid you get when a country lands. Keep them short, true and a bit silly.
+const FRACTIONS = [
+  [3 / 4, 'three quarters'], [2 / 3, 'two thirds'], [1 / 2, 'half'], [1 / 3, 'a third'], [1 / 4, 'a quarter'],
+  [1 / 5, 'a fifth'], [1 / 6, 'a sixth'], [1 / 7, 'a seventh'], [1 / 8, 'an eighth'], [1 / 9, 'a ninth'], [1 / 10, 'a tenth'],
+];
+const fraction = (r) => FRACTIONS.reduce((best, f) => (Math.abs(Math.log(f[0] / r)) < Math.abs(Math.log(best[0] / r)) ? f : best))[1];
+
+function count(n) {
+  if (n < 9.95) return String(Math.round(n * 10) / 10);
+  const zeros = 10 ** Math.max(0, Math.floor(Math.log10(n)) - 1);
+  return (Math.round(n / zeros) * zeros).toLocaleString('en-GB');
+}
+
+const NEEDS_THE = /^(United |Isle |Central African|Federated|Caribbean )|(Islands|Territory|Territories|Lands|Republic|Netherlands|Philippines|Maldives|Comoros|Seychelles|of the Congo|Glacier)$/;
+const PLURAL = /(Islands|Territories|Lands)$/;
+
+// The name as you'd say it in the middle of a sentence, or at the start of one.
+export const say = ({ name }) => (NEEDS_THE.test(name) ? 'the ' + name : name.replace(/^The /, 'the '));
+const Say = (country) => say(country).replace(/^the /, 'The ');
+
+function size(r, one, other) {
+  const is = PLURAL.test(one.name) ? 'are' : 'is';
+  if (r < 0.095) return 'would fit inside ' + say(other) + ' ' + count(1 / r) + ' times';
+  if (r < 0.8) return is + ' ' + fraction(r) + ' the size of ' + say(other);
+  if (r < 0.93) return is + ' a bit smaller than ' + say(other);
+  if (r < 1.08) return is + ' about the same size as ' + say(other);
+  if (r < 1.25) return is + ' a bit bigger than ' + say(other);
+  return is + ' ' + count(r) + ' times the size of ' + say(other);
+}
+
+function people(q, only) {
+  if (q < 0.095) return only + 'one person for every ' + count(1 / q) + ' there';
+  if (q < 0.8) return only + (fraction(q) === 'half' ? 'half' : fraction(q) + ' of') + ' the people';
+  if (q < 0.93) return 'slightly fewer people';
+  if (q < 1.08) return 'about as many people';
+  if (q < 1.25) return 'slightly more people';
+  return count(q) + ' times the people';
+}
+
+export function compare(one, other) {
+  const r = one.area / other.area;
+  const start = Say(one) + ' ' + size(r, one, other);
+  if (!one.people) return start + ', and nobody lives there at all!';
+  if (!other.people) return start + ', where nobody lives at all!';
+  const q = one.people / other.people;
+  // It's a surprise when the small one is the crowded one, or the other way round.
+  const surprise = (r < 0.93 && q > 1.08) || (r > 1.08 && q < 0.93);
+  const has = PLURAL.test(one.name) ? 'have ' : 'has ';
+  return start + (surprise ? ', but ' : ', and ') + has + people(q, surprise ? 'only ' : '') + (surprise ? '!' : '.');
+}
+
+export function splash(country, stretch) {
+  if (stretch === Infinity) return 'Splash! ' + Say(country) + ' gets so stretched on flat maps that they often just chop the bottom off.';
+  if (stretch < 1.15) return 'Splash! ' + Say(country) + ' ' + (PLURAL.test(country.name) ? 'are' : 'is') + ' one of the few places flat maps get about right.';
+  return 'Splash! Flat maps make ' + say(country) + ' look ' + count(stretch) + ' times too big.';
+}
+
+export const home = (country) => Say(country) + (PLURAL.test(country.name) ? ' are' : ' is') + ' back home. Nobody will ever know.';
+export const plug = (country, hole) => Say(country) + (PLURAL.test(country.name) ? ' have' : ' has') + ' plugged the hole where ' + say(hole) + ' used to be.';

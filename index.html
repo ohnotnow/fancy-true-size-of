@@ -7,17 +7,24 @@
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="style.css">
   <script type="importmap">
-    { "imports": { "three": "./node_modules/three/build/three.module.js" } }
+    { "imports": {
+      "three": "./node_modules/three/build/three.module.js",
+      "three/addons/": "./node_modules/three/examples/jsm/"
+    } }
   </script>
   <script type="module" src="src/main.js"></script>
 </head>
-<body>
+<body class="loading">
   <h1 class="unseen">The true size of things</h1>
   <canvas id="globe" tabindex="0" role="application"
     aria-label="Globe. Arrow keys turn it, plus and minus zoom, space picks up the country in the middle and puts it down again."></canvas>
   <div id="target" aria-hidden="true"></div>
   <p id="name" aria-hidden="true"></p>
   <p id="announcer" class="unseen" aria-live="polite"></p>
+  <p id="loading" role="status">Fetching the planet</p>
+  <p id="below" aria-hidden="true" hidden></p>
+  <button id="sound" type="button">Sound is on</button>
+  <p id="fact"></p>
   <aside>
     <button id="map" type="button" aria-expanded="false" aria-label="Flat map, bigger">
       <canvas></canvas>

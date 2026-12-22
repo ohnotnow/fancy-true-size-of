@@ -3,7 +3,7 @@
 body {
   height: 100dvh;
   overflow: hidden;
-  background: #14213d;
+  background: #01020a;
   color: #f7efd8;
   font: 1.25rem/1.4 Georgia, serif;
 }
@@ -33,12 +33,66 @@ body {
 }
 #globe:focus-visible + #target { display: block; }
 
+#loading {
+  display: none;
+  position: absolute;
+  inset: 0;
+  place-content: center;
+  font-size: 2rem;
+  pointer-events: none;
+}
+.loading #loading { display: grid; }
+.loading aside, .loading #sound { visibility: hidden; }
+
+#sound {
+  position: absolute;
+  right: 1.5rem;
+  top: 1rem;
+  padding: 0.4rem 0.9rem;
+  border: 2px solid currentColor;
+  border-radius: 2rem;
+  background: rgb(1 2 10 / 0.6);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
 #name {
   position: absolute;
   left: 1.5rem;
   top: 1rem;
+  max-width: calc(100% - 13rem);
   font-size: clamp(2rem, 5vw, 4rem);
   line-height: 1.1;
+  text-shadow: 0 0 0.15em #01020a, 0 0 0.5em #01020a;
+  pointer-events: none;
+}
+
+/* The name of whatever the country is hanging over. Follows the shadow about. */
+#below {
+  position: absolute;
+  left: 0;
+  top: 0;
+  padding: 0.1rem 0.8rem 0.2rem;
+  border-radius: 2rem;
+  background: rgb(1 2 10 / 0.8);
+  color: #8fe0ff;
+  font-size: 1.6rem;
+  white-space: nowrap;
+  pointer-events: none;
+}
+#below[hidden] { display: none; }
+
+#fact {
+  position: absolute;
+  right: 1.5rem;
+  top: 5rem;
+  width: clamp(18rem, 32vw, 34rem);
+  font-size: clamp(1.5rem, 2.3vw, 2.6rem);
+  line-height: 1.25;
+  text-align: right;
+  text-wrap: balance;
+  text-shadow: 0 0 0.2em #01020a, 0 0 0.6em #01020a;
   pointer-events: none;
 }
 
@@ -62,13 +116,14 @@ aside {
 .big-map #map { cursor: zoom-out; }
 #map canvas { display: block; width: 100%; }
 
-a { color: inherit; }
-#map:focus-visible, a:focus-visible { outline: 4px solid #f2d388; outline-offset: 3px; }
+a { color: inherit; text-shadow: 0 0 0.3em #01020a, 0 0 0.6em #01020a; }
+#map:focus-visible, #sound:focus-visible, a:focus-visible { outline: 4px solid #f2d388; outline-offset: 3px; }
 
 @media (orientation: portrait) {
   #target { left: 50%; top: 38%; }
   aside { width: calc(100vw - 3rem); max-width: 34rem; }
   .big-map aside { max-width: none; }
+  #fact { left: 1.5rem; top: 4.4rem; width: auto; font-size: 1.3rem; text-align: left; }
 }
 
 .unseen {
