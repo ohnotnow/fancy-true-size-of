@@ -213,7 +213,7 @@ export class MiniMap {
     whole.drawImage(this.base.canvas, 0, 0);
     if (this.jelly) {
       const { country, rings, target } = this.jelly;
-      this.paint(whole, toPaths({ ...target, rings }), { fill: country.css, stroke: '#ff6a13', width: 3 });
+      this.paint(whole, toPaths({ ...target, rings }), { fill: country.css, stroke: '#ff4d94', width: 3 });
     }
     if (!this.ripple) { ctx.drawImage(whole.canvas, 0, 0); return; }
 

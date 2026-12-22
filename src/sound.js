@@ -46,16 +46,28 @@ function noise({ type = 'lowpass', from, to = from, seconds, shape, q = 0.7 }) {
   source.stop(now + seconds + 0.1);
 }
 
-function tone({ type = 'sine', from, to, seconds, level, delay = 0 }) {
+// A note that slides from one pitch to another. `wobble` makes it go wub-wub-wub.
+function tone({ type = 'sine', from, to, seconds, level, delay = 0, slide = 0.7, wobble = 0, rate = 9 }) {
   const now = audio.currentTime + delay;
   const source = audio.createOscillator();
   source.type = type;
   source.frequency.setValueAtTime(from, now);
-  source.frequency.exponentialRampToValueAtTime(to, now + seconds * 0.7);
+  source.frequency.exponentialRampToValueAtTime(to, now + seconds * slide);
   const gain = audio.createGain();
   gain.gain.setValueAtTime(0, now);
-  gain.gain.linearRampToValueAtTime(level, now + 0.006);
+  gain.gain.linearRampToValueAtTime(level, now + 0.012);
   gain.gain.exponentialRampToValueAtTime(0.0008, now + seconds);
+  if (wobble) {
+    const shake = audio.createOscillator();
+    const depth = audio.createGain();
+    shake.frequency.setValueAtTime(rate, now);
+    shake.frequency.linearRampToValueAtTime(rate * 0.55, now + seconds);
+    depth.gain.setValueAtTime(wobble, now);
+    depth.gain.linearRampToValueAtTime(0, now + seconds);
+    shake.connect(depth).connect(source.detune);
+    shake.start(now);
+    shake.stop(now + seconds + 0.05);
+  }
   source.connect(gain).connect(out);
   source.start(now);
   source.stop(now + seconds + 0.05);
@@ -63,28 +75,37 @@ function tone({ type = 'sine', from, to, seconds, level, delay = 0 }) {
 
 const ready = (play) => (...details) => { if (audio) play(...details); };
 
+// Pulling: a low grumble, with roots pinging as they give way.
 export const rumble = ready((power, seconds) => {
-  noise({ from: 70 + 60 * (1 - power), to: 260, seconds, shape: [[seconds * 0.3, 0.5], [seconds * 0.95, 1.3 + power], [seconds + 0.08, 0]], q: 2 });
-  for (let i = 0; i < 9; i++) { // creaks and snaps, getting closer together
-    const at = seconds * Math.sqrt(i / 9);
-    setTimeout(() => noise({ type: 'bandpass', from: 500 + Math.random() * 1500, seconds: 0.05, shape: [[0.003, 0.7], [0.05, 0]], q: 4 }), at * 1000);
+  noise({ from: 80 + 60 * (1 - power), to: 240, seconds, shape: [[seconds * 0.3, 0.35], [seconds * 0.95, 0.8 + 0.6 * power], [seconds + 0.08, 0]], q: 2 });
+  tone({ type: 'triangle', from: 70, to: 210, seconds: seconds + 0.05, level: 0.18, slide: 1, wobble: 90, rate: 14 });
+  for (let i = 0; i < 7; i++) {
+    tone({ type: 'triangle', from: 240 + Math.random() * 260, to: 90, seconds: 0.09, level: 0.3, delay: seconds * Math.sqrt((i + 1) / 8) });
   }
 });
 
+// Out it comes: like a cork, with a bit of soil pattering down.
 export const tear = ready((power) => {
-  noise({ from: 5000, to: 160, seconds: 0.5 + 0.5 * power, shape: [[0.005, 1.1], [0.12, 0.6], [0.5 + 0.5 * power, 0]] });
-  tone({ from: 130, to: 45, seconds: 0.4 + 0.4 * power, level: 0.7 });
+  tone({ from: 190 - 70 * power, to: 720 - 330 * power, seconds: 0.16 + 0.1 * power, level: 0.95, slide: 0.5 });
+  noise({ from: 2600, to: 300, seconds: 0.35 + 0.4 * power, shape: [[0.01, 0.55], [0.1, 0.25], [0.35 + 0.4 * power, 0]] });
 });
 
 export const fall = ready((power, seconds) => {
-  noise({ type: 'bandpass', from: 1400, to: 260, seconds, shape: [[seconds * 0.8, 0.5 + 0.5 * power], [seconds, 0]], q: 1.4 });
+  tone({ from: 900 - 400 * power, to: 230 - 110 * power, seconds, level: 0.22, slide: 1 }); // a cartoon whistle
 });
 
+// Bloop.
 export const land = ready((power, wet) => {
-  if (power < 0.09) return tone({ type: 'triangle', from: 2300, to: 2200, seconds: 0.5, level: 0.35 }); // tink
-  const seconds = 0.5 + 3 * power;
-  tone({ from: 150 - 60 * power, to: 45 - 20 * power, seconds, level: 1.3 });
-  tone({ type: 'triangle', from: 90, to: 32, seconds: seconds * 0.6, level: 0.5 });
-  noise({ from: wet ? 6000 : 2800, to: 70, seconds, shape: [[0.004, 1.4], [0.1, 0.8], [seconds * 0.4, 0.35 * (0.5 + power)], [seconds, 0]] });
-  if (wet) noise({ type: 'highpass', from: 1500, to: 3500, seconds: 1 + power, shape: [[0.15, 0.4], [1 + power, 0]] });
+  if (power < 0.09) return tone({ from: 420, to: 1150, seconds: 0.16, level: 0.4, slide: 0.4 }); // blip
+  const seconds = 0.7 + 1.9 * power;
+  tone({ from: 175 - 70 * power, to: 62 - 24 * power, seconds: 0.3 + 0.35 * power, level: 1.1 }); // whump
+  tone({ from: 95 - 30 * power, to: 170 - 60 * power, seconds, level: 0.75, delay: 0.1, slide: 0.3, wobble: 480, rate: 8.5 - 3 * power }); // wobble wobble
+  tone({ type: 'triangle', from: 190 - 60 * power, to: 340 - 120 * power, seconds: seconds * 0.8, level: 0.2, delay: 0.1, slide: 0.3, wobble: 480, rate: 8.5 - 3 * power });
+  noise({ from: wet ? 2600 : 900, to: 120, seconds: 0.3 + 0.5 * power, shape: [[0.01, 0.8], [0.12, 0.3], [0.3 + 0.5 * power, 0]] });
+  if (!wet) return;
+  noise({ type: 'bandpass', from: 1800, to: 700, seconds: 0.9 + power, shape: [[0.1, 0.35], [0.9 + power, 0]], q: 0.8 });
+  for (let i = 0; i < 4 + 8 * power; i++) { // drips
+    const pitch = 500 + Math.random() * 700;
+    tone({ from: pitch, to: pitch * 1.9, seconds: 0.09, level: 0.14, delay: 0.35 + Math.random() * (0.6 + power), slide: 0.6 });
+  }
 });

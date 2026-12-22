@@ -1,7 +1,7 @@
 // Turns country outlines into 3D slabs that follow the curve of the globe.
 import * as THREE from 'three';
 
-const MAX_EDGE = 2 * Math.sin((5 * Math.PI) / 360); // 5 degrees, as a straight line
+const MAX_EDGE = 2 * Math.sin((3 * Math.PI) / 360); // 3 degrees, as a straight line. Fine enough to ripple
 
 // Splits long triangle edges so big countries curve instead of cutting through the Earth.
 // Whether an edge splits depends only on that edge, so neighbours always agree: no cracks.

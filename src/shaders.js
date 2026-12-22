@@ -1,8 +1,6 @@
 // Everything the graphics chip runs. One small program per kind of surface.
 import * as THREE from 'three';
 
-export const MAX_SCARS = 6;
-
 // Shared by every material: change a value here and the whole planet sees it.
 export const shared = {
   uTime: { value: 0 },
@@ -12,13 +10,9 @@ export const shared = {
   uHeight: { value: null },
   uClouds: { value: null },
   uCloudTurn: { value: new THREE.Matrix3() }, // from the world to the cloud layer
-  uShock: { value: new THREE.Vector4(0, 1, 0, 0) }, // where it started, and how far it's got
-  uShockPower: { value: 0 },
-  uShockWet: { value: 0 },
-  uClear: { value: 0 }, // how thoroughly the clouds have been blown away
-  uVeil: { value: 0 }, // dust hiding the sun: the dinosaur-ending bit
-  uScars: { value: Array.from({ length: MAX_SCARS }, () => new THREE.Vector4(0, 1, 0, 0)) }, // where, and how wide
-  uScarInfo: { value: Array.from({ length: MAX_SCARS }, () => new THREE.Vector2()) }, // which drop, and how hot
+  uWave: { value: new THREE.Vector4(0, 1, 0, 99) }, // where something landed, and how long ago
+  uWaveShape: { value: new THREE.Vector3(0, 0.5, 0.2) }, // height, wavelength, and how wide the dent is
+  uClear: { value: 0 }, // how thoroughly the clouds have been wafted away
 };
 
 const NOISE = /* glsl */ `
@@ -40,40 +34,92 @@ const NOISE = /* glsl */ `
     for (int i = 0; i < 4; i++) { sum += size * noise(p); p = p * 2.03 + 7.1; size *= 0.5; }
     return sum / 0.9375;
   }
-  // Bright thin wandering lines, like cracks.
-  float cracks(vec3 p, float width) {
-    return 1.0 - smoothstep(0.0, width, abs(noise(p) + 0.35 * noise(p * 2.7) - 0.67));
+`;
+
+// The planet is a waterbed. Everything that sits on it is moved by the same ripple, so nothing
+// ever pokes through anything else. Countries are gummies, and can wobble on their own as well.
+export const WAVE_SPEED = 1.7; // radians a second
+const BENDY = /* glsl */ `
+  uniform vec4 uWave, uJelly, uMiddle;
+  uniform vec3 uWaveShape;
+
+  float ring(float x) {
+    float l = uWaveShape.y;
+    return cos(6.2831853 * x / l) * exp(-x * x / (l * l * 1.1));
+  }
+  float swell(vec3 up) {
+    float t = uWave.w;
+    if (uWaveShape.x < 0.00001 || t > 8.0) return 0.0;
+    float a = acos(clamp(dot(up, uWave.xyz), -1.0, 1.0));
+    float front = ${WAVE_SPEED.toFixed(1)} * t;
+    // The ring goes right round, meets itself on the far side (boing!), and comes back.
+    float gather = 0.55 / sqrt(max(sin(a), 0.12));
+    float rings = (ring(a - front) + 0.7 * ring(a - 6.2831853 + front)) * gather * smoothstep(0.0, 0.35, t);
+    // Where it landed: a deep dent, then up, then down again, like a trampoline.
+    float d = a / uWaveShape.z;
+    float dent = -1.5 * exp(-d * d) * sin(8.5 * t) * exp(-1.9 * t);
+    return uWaveShape.x * (rings * exp(-0.55 * t) + dent);
+  }
+
+  // uJelly: spread, floppiness of the edges, size of its own ripple, how far that has got.
+  // uMiddle: the middle of the country, and roughly how wide it is.
+  vec3 jelly(vec3 p) {
+    if (uMiddle.w <= 0.0) return p;
+    float r = length(p);
+    vec3 m = uMiddle.xyz;
+    float x = min(acos(clamp(dot(p / r, m), -1.0, 1.0)) / uMiddle.w, 1.4);
+    vec3 out_ = p - m * dot(p, m);
+    p = normalize(p + out_ * uJelly.x) * (1.0 - (1.0 - r) * (1.0 - 2.0 * uJelly.x));
+    return p + m * (-uJelly.y * x * x + uJelly.z * cos(5.5 * x - uJelly.w));
+  }
+
+  vec3 bend(vec3 p) {
+    vec3 world = (modelMatrix * vec4(jelly(p), 1.0)).xyz;
+    return world + normalize(world) * swell(normalize(world));
+  }
+
+  // Which way is up, once everything has been bent? Feel the ground either side to find out.
+  vec3 bentUp(vec3 p, vec3 here) {
+    vec3 up = normalize(mat3(modelMatrix) * p);
+    float r = length(p);
+    vec3 d = p / r;
+    vec3 a = normalize(cross(d, abs(d.y) < 0.9 ? vec3(0, 1, 0) : vec3(1, 0, 0))) * 0.012;
+    vec3 b = cross(d, a);
+    vec3 n = normalize(cross(bend(normalize(d + a) * r) - here, bend(normalize(d + b) * r) - here));
+    return dot(n, up) < 0.0 ? -n : n;
   }
 `;
 
 const GLOBE = /* glsl */ `
-  uniform float uTime, uShockPower, uShockWet, uVeil, uClear;
+  uniform float uTime, uClear;
   uniform vec3 uSun;
-  uniform vec4 uShock;
+  uniform vec4 uWave;
   float angleTo(vec3 a, vec3 b) { return acos(clamp(dot(a, b), -1.0, 1.0)); }
   vec2 mapPosition(vec3 d) {
     return vec2(atan(-d.z, d.x) * 0.15915494 + 0.5, asin(clamp(d.y, -1.0, 1.0)) * 0.31830989 + 0.5);
   }
-  const vec3 MAGMA = vec3(1.0, 0.17, 0.012);
 `;
 
-const make = (options, own = {}) => new THREE.ShaderMaterial({ ...options, uniforms: { ...shared, ...own } });
+// Each country has one of these, shared by its ground, its sides, its border and its glow.
+export const makeJelly = () => ({ uJelly: { value: new THREE.Vector4() }, uMiddle: { value: new THREE.Vector4() } });
+const stiff = makeJelly();
+
+const make = (options, own = {}) => new THREE.ShaderMaterial({ ...options, uniforms: { ...shared, ...stiff, ...own } });
 
 // ---------- Ground and sea ----------
 
 const surfaceVertex = /* glsl */ `
-  uniform vec4 uShock;
-  uniform float uShockPower, uWater;
-  varying vec3 vLocal, vUp, vWorld;
+  uniform float uWater;
+  varying vec3 vLocal, vUp, vWorld, vNormal;
+  ${BENDY}
   void main() {
     vLocal = position;
     vUp = normalize(mat3(modelMatrix) * position);
-    vec4 world = modelMatrix * vec4(position, 1.0);
-    // The sea really does rise as the wave goes by.
-    float x = (acos(clamp(dot(vUp, uShock.xyz), -1.0, 1.0)) - uShock.w) / 0.07;
-    world.xyz += vUp * uWater * uShockPower * 0.012 * exp(-x * x);
-    vWorld = world.xyz;
-    gl_Position = projectionMatrix * viewMatrix * world;
+    vWorld = bend(position);
+    vNormal = bentUp(position, vWorld);
+    // Duck the sea a touch as the ripple passes, because the land above it bends less smoothly.
+    vWorld -= vUp * uWater * uWaveShape.x * 0.07 * exp(-0.55 * uWave.w);
+    gl_Position = projectionMatrix * viewMatrix * vec4(vWorld, 1.0);
   }
 `;
 
@@ -81,15 +127,14 @@ const surfaceFragment = /* glsl */ `
   uniform mat4 modelMatrix;
   uniform sampler2D uDay, uNight, uHeight, uClouds;
   uniform mat3 uCloudTurn;
-  uniform vec4 uScars[${MAX_SCARS}];
-  uniform vec2 uScarInfo[${MAX_SCARS}];
-  uniform float uWater, uBorn, uHover;
-  varying vec3 vLocal, vUp, vWorld;
+  uniform float uWater, uGloss, uHover;
+  varying vec3 vLocal, vUp, vWorld, vNormal;
   ${NOISE}
   ${GLOBE}
   void main() {
     vec3 d = normalize(vLocal);
     vec3 up = normalize(vUp);
+    vec3 bent = normalize(vNormal);
     vec3 eye = normalize(cameraPosition - vWorld);
 
     // The map wraps round at the date line. Pick whichever version has no jump in it.
@@ -110,7 +155,7 @@ const surfaceFragment = /* glsl */ `
     float north = textureGrad(uHeight, uv + texel.yx * 2.0, dx, dy).r - textureGrad(uHeight, uv - texel.yx * 2.0, dx, dy).r;
     vec3 e = normalize(vec3(d.z, 0.0, -d.x) + 1e-5);
     vec3 slope = (east * e + north * cross(d, e)) * 2.6 * (1.0 - uWater);
-    vec3 bumpy = normalize(up - mat3(modelMatrix) * slope);
+    vec3 bumpy = normalize(bent - mat3(modelMatrix) * slope);
 
     float sunHeight = dot(up, uSun);
     float daylight = smoothstep(-0.1, 0.3, sunHeight);
@@ -121,7 +166,7 @@ const surfaceFragment = /* glsl */ `
 
     if (uWater > 0.5) {
       float chop = noise(d * 260.0 + uTime * 0.4) - 0.5;
-      vec3 wavy = normalize(up + chop * 0.05 * e);
+      vec3 wavy = normalize(bent + chop * 0.05 * e);
       float glint = pow(max(dot(normalize(uSun + eye), wavy), 0.0), 240.0);
       colour += blueness * daylight * (vec3(0.0, 0.014, 0.04) + glint * vec3(1.0, 0.85, 0.6) * 0.6 * shade);
     }
@@ -130,68 +175,71 @@ const surfaceFragment = /* glsl */ `
     vec3 lamp = textureGrad(uNight, uv, dx, dy).rgb;
     colour += vec3(1.0, 0.62, 0.26) * smoothstep(0.004, 0.16, lamp.r - 0.75 * lamp.b) * 2.6 * (1.0 - daylight);
 
-    // Scorched ground around anything that has landed since this got here.
-    for (int i = 0; i < ${MAX_SCARS}; i++) {
-      if (uWater > 0.5 || uScarInfo[i].x <= uBorn) continue;
-      float reach = angleTo(up, uScars[i].xyz) / uScars[i].w;
-      if (reach > 1.6) continue;
-      float burnt = 1.0 - smoothstep(0.7, 1.25, reach + 0.7 * (fbm(d * 22.0) - 0.5));
-      float split = cracks(d * 34.0, 0.05) * burnt;
-      colour *= 1.0 - 0.8 * burnt;
-      colour *= 1.0 - 0.7 * split;
-      colour += MAGMA * (split * 3.2 + burnt * 0.2) * uScarInfo[i].y;
-    }
-
-    // The shockwave.
-    float behind = angleTo(up, uShock.xyz) - uShock.w;
-    float front = exp(-pow(behind / 0.035, 2.0)) + 0.35 * exp(-pow(min(behind, 0.0) / 0.16, 2.0)) * (behind < 0.0 ? 1.0 : 0.0);
-    colour += front * uShockPower * mix(vec3(1.5, 0.75, 0.3), vec3(0.6, 0.95, 1.2), max(uShockWet, uWater * 0.7)) * (0.15 + daylight);
+    // Shiny when it's wobbling, like something out of a paper bag.
+    float wobbling = clamp(length(bent - up) * 5.0, 0.0, 1.0);
+    float shine = max(uGloss, wobbling * 0.6);
+    vec3 half_ = normalize(uSun + eye);
+    float gleam = pow(max(dot(half_, bent), 0.0), 38.0) * 0.3 + pow(max(dot(half_, bent), 0.0), 220.0) * 0.6;
+    colour += shine * gleam * daylight * vec3(1.0, 0.97, 0.92);
+    // Exaggerate the light and shade on the ripples, so you can see them coming.
+    colour *= clamp(1.0 + 1.5 * (dot(bent, uSun) - sunHeight), 0.35, 2.2);
+    colour *= 1.0 + 0.25 * shine * (dot(colour, vec3(0.33)) < 0.6 ? 1.0 : 0.0);
 
     colour *= 1.0 + 0.45 * uHover;
     float haze = pow(1.0 - max(dot(up, eye), 0.0), 3.0);
-    vec3 air = mix(vec3(0.22, 0.5, 1.0), vec3(0.9, 0.35, 0.1), uVeil);
-    colour = mix(colour, air * daylight, haze * 0.6);
-    float grey = dot(colour, vec3(0.3, 0.6, 0.1));
-    colour = mix(colour, grey * vec3(1.15, 0.6, 0.32), uVeil * 0.75) * (1.0 - 0.45 * uVeil);
+    colour = mix(colour, vec3(0.22, 0.5, 1.0) * daylight, haze * 0.6);
     gl_FragColor = vec4(colour, 1.0);
   }
 `;
 
-export const groundMaterial = () => make(
+export const groundMaterial = (jelly) => make(
   { vertexShader: surfaceVertex, fragmentShader: surfaceFragment },
-  { uWater: { value: 0 }, uBorn: { value: 0 }, uHover: { value: 0 } },
+  { ...jelly, uWater: { value: 0 }, uGloss: { value: 0 }, uHover: { value: 0 } },
 );
 
 // The sea leaves gaps wherever a country has been pulled out (see holeMaterial).
 export const seaMaterial = () => make(
   { vertexShader: surfaceVertex, fragmentShader: surfaceFragment, stencilWrite: true, stencilRef: 1, stencilFunc: THREE.NotEqualStencilFunc },
-  { uWater: { value: 1 }, uBorn: { value: 0 }, uHover: { value: 0 } },
+  { uWater: { value: 1 }, uGloss: { value: 0 }, uHover: { value: 0 } },
 );
 
+// One flat colour, for borders, shadows and the like.
+const flatVertex = /* glsl */ `
+  ${BENDY}
+  void main() { gl_Position = projectionMatrix * viewMatrix * vec4(bend(position), 1.0); }
+`;
+export const flatMaterial = (colour, opacity, jelly) => make({
+  transparent: true,
+  depthWrite: false,
+  vertexShader: flatVertex,
+  fragmentShader: 'uniform vec3 uColour; uniform float uOpacity; void main() { gl_FragColor = vec4(uColour, uOpacity); }',
+}, { ...jelly, uColour: { value: new THREE.Color(colour) }, uOpacity: { value: opacity } });
+
 // Draws nothing. It only marks where the sea mustn't go.
-export const holeMaterial = new THREE.MeshBasicMaterial({
+export const holeMaterial = make({
   colorWrite: false, depthWrite: false, stencilWrite: true, stencilRef: 1, stencilZPass: THREE.ReplaceStencilOp,
+  vertexShader: flatVertex,
+  fragmentShader: 'void main() { gl_FragColor = vec4(0.0); }',
 });
 export const nothing = new THREE.MeshBasicMaterial({ visible: false });
 
-// ---------- Rock: the sides of a slab, and the wound it leaves ----------
+// ---------- Soil: the sides of a slab, and the hole it leaves ----------
 
-export const rockMaterial = ({ pit = false } = {}) => make({
+export const soilMaterial = (jelly) => make({
   side: THREE.DoubleSide,
   vertexShader: /* glsl */ `
     attribute float depth;
     varying float vDepth;
     varying vec3 vLocal, vWorld;
+    ${BENDY}
     void main() {
       vDepth = depth;
       vLocal = position;
-      vec4 world = modelMatrix * vec4(position, 1.0);
-      vWorld = world.xyz;
-      gl_Position = projectionMatrix * viewMatrix * world;
+      vWorld = bend(position);
+      gl_Position = projectionMatrix * viewMatrix * vec4(vWorld, 1.0);
     }
   `,
   fragmentShader: /* glsl */ `
-    uniform float uHeat, uPit;
     varying float vDepth;
     varying vec3 vLocal, vWorld;
     ${NOISE}
@@ -200,32 +248,29 @@ export const rockMaterial = ({ pit = false } = {}) => make({
       vec3 normal = normalize(cross(dFdx(vWorld), dFdy(vWorld)));
       vec3 eye = normalize(cameraPosition - vWorld);
       if (dot(normal, eye) < 0.0) normal = -normal;
-      float grain = fbm(vLocal * 70.0);
-      float layers = 0.5 + 0.5 * sin(vDepth * 26.0 + grain * 7.0);
-      vec3 rock = mix(vec3(0.16, 0.085, 0.04), mix(vec3(0.3, 0.19, 0.12), vec3(0.17, 0.13, 0.115), layers), smoothstep(0.05, 0.3, vDepth));
-      rock *= 0.55 + 0.9 * grain;
-      vec3 colour = rock * (0.12 + 1.5 * max(dot(normal, uSun), 0.0) + 0.25 * max(dot(normal, eye), 0.0));
-
-      float deep = smoothstep(0.25, 1.0, vDepth + 0.4 * (grain - 0.5));
-      float seams = cracks(vLocal * 38.0, 0.09);
-      if (uPit > 0.5) {
-        float flow = fbm(vLocal * 26.0 + vec3(0.0, uTime * 0.12, uTime * 0.07));
-        // Dark crust, split by rivers of lava.
-        float river = 1.0 - smoothstep(0.0, 0.05 + 0.09 * uHeat, abs(flow - 0.5));
-        colour *= 0.6;
-        colour += MAGMA * deep * uHeat * 0.5;
-        if (vDepth > 0.985) colour = vec3(0.03, 0.013, 0.009) * (0.5 + grain) + MAGMA * (0.12 * uHeat + river * (0.5 + 2.2 * uHeat)) + vec3(0.6, 0.35, 0.05) * river * river * uHeat;
-      } else {
-        colour += MAGMA * uHeat * deep * (seams * 2.6 + 0.35);
-      }
-      gl_FragColor = vec4(colour, 1.0);
+      // The floor of the hole is lumpy earth, not flat triangles.
+      vec3 up = normalize(vWorld);
+      vec3 lumpy = normalize(up + 1.5 * (vec3(noise(vLocal * 60.0), noise(vLocal * 60.0 + 9.0), noise(vLocal * 60.0 + 21.0)) - 0.5));
+      normal = mix(normal, dot(lumpy, eye) < 0.0 ? -lumpy : lumpy, smoothstep(0.93, 0.99, vDepth));
+      float crumbs = fbm(vLocal * 130.0);
+      float lumps = fbm(vLocal * 34.0);
+      float deep = vDepth + 0.22 * (lumps - 0.5);
+      // Grass, then good dark soil, then clay.
+      vec3 soil = mix(vec3(0.12, 0.055, 0.024), vec3(0.2, 0.09, 0.038), smoothstep(0.35, 0.85, deep));
+      soil = mix(vec3(0.13, 0.27, 0.04), soil, smoothstep(0.04, 0.13, vDepth + 0.1 * (crumbs - 0.5)));
+      soil *= 0.55 + 0.9 * crumbs;
+      // A scattering of pebbles.
+      float pebble = smoothstep(0.84, 0.88, noise(vLocal * 110.0)) * smoothstep(0.2, 0.35, vDepth);
+      soil = mix(soil, vec3(0.42, 0.37, 0.31) * (0.7 + 0.5 * crumbs), pebble);
+      float sunlit = smoothstep(-0.25, 0.35, dot(normalize(vWorld), uSun));
+      gl_FragColor = vec4(soil * (0.1 + sunlit * (0.55 + 1.3 * max(dot(normal, uSun), 0.0))), 1.0);
     }
   `,
-}, { uHeat: { value: 0 }, uPit: { value: pit ? 1 : 0 } });
+}, { ...jelly });
 
 // ---------- Glowing borders ----------
 
-export const glowMaterial = () => make({
+export const glowMaterial = (jelly) => make({
   side: THREE.DoubleSide,
   transparent: true,
   depthWrite: false,
@@ -237,11 +282,12 @@ export const glowMaterial = () => make({
     attribute float along, side;
     varying float vAlong, vSide;
     varying vec3 vLocal;
+    ${BENDY}
     void main() {
       vAlong = along;
       vSide = side;
       vLocal = position;
-      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      gl_Position = projectionMatrix * viewMatrix * vec4(bend(position), 1.0);
     }
   `,
   fragmentShader: /* glsl */ `
@@ -264,7 +310,7 @@ export const glowMaterial = () => make({
       gl_FragColor = vec4(uColour * strength, clamp(strength * 1.3 + edge, 0.0, 1.0));
     }
   `,
-}, { uColour: { value: new THREE.Color(1, 1, 1) }, uGlow: { value: 0 }, uProgress: { value: 2 }, uJagged: { value: 0 } });
+}, { ...jelly, uColour: { value: new THREE.Color(1, 1, 1) }, uGlow: { value: 0 }, uProgress: { value: 2 }, uJagged: { value: 0 } });
 
 // ---------- Air, clouds and space ----------
 
@@ -297,7 +343,6 @@ export const airMaterial = () => make({
       float glow = 0.95 * exp(-height * 55.0) + 0.1 * exp(-height * 13.0);
       glow *= 1.0 - smoothstep(0.15, 0.29, height);
       vec3 colour = mix(vec3(0.1, 0.32, 1.0), vec3(0.5, 0.8, 1.0), exp(-height * 60.0));
-      colour = mix(colour, vec3(1.0, 0.36, 0.08), uVeil);
       gl_FragColor = vec4(colour * glow * (0.04 + sunlit), 1.0);
     }
   `,
@@ -306,7 +351,15 @@ export const airMaterial = () => make({
 export const cloudMaterial = () => make({
   transparent: true,
   depthWrite: false,
-  vertexShader: plainVertex,
+  vertexShader: /* glsl */ `
+    varying vec3 vLocal, vWorld;
+    ${BENDY}
+    void main() {
+      vLocal = position;
+      vWorld = bend(position);
+      gl_Position = projectionMatrix * viewMatrix * vec4(vWorld, 1.0);
+    }
+  `,
   fragmentShader: /* glsl */ `
     uniform sampler2D uClouds;
     uniform float uThickness;
@@ -319,12 +372,12 @@ export const cloudMaterial = () => make({
       vec2 dx = dFdx(uv), dy = dFdy(uv), ox = dFdx(other), oy = dFdy(other);
       if (abs(dx.x) + abs(dy.x) > abs(ox.x) + abs(oy.x)) { uv = other; dx = ox; dy = oy; }
       float cover = smoothstep(0.52, 0.86, textureGrad(uClouds, uv, dx, dy).r);
-      // Blown away by the shockwave, then slowly drifting back.
-      float inside = 1.0 - smoothstep(uShock.w - 0.12, uShock.w, angleTo(up, uShock.xyz));
+      // Wafted away by the ripple, then slowly drifting back.
+      float front = uWave.w * ${WAVE_SPEED.toFixed(1)};
+      float inside = 1.0 - smoothstep(front - 0.25, front, angleTo(up, uWave.xyz));
       cover *= 1.0 - inside * uClear;
       float sunHeight = dot(up, uSun);
       vec3 colour = mix(vec3(0.02, 0.03, 0.05), vec3(0.8, 0.79, 0.78), smoothstep(-0.12, 0.6, sunHeight));
-      colour = mix(colour, colour * vec3(0.85, 0.4, 0.18), uVeil);
       gl_FragColor = vec4(colour, cover * uThickness);
     }
   `,
@@ -418,17 +471,17 @@ export function makeStars(count = 3500) {
   }, { uPixels: { value: 1 } }));
 }
 
-// ---------- Dust, rocks and the flash ----------
+// ---------- Dust, clods, blobs and worms ----------
 
 export const puffMaterial = () => make({
   transparent: true,
   depthWrite: false,
   vertexShader: /* glsl */ `
-    attribute vec4 look;   // size, opacity, heat, a random number
+    attribute vec3 look;   // size, opacity, a random number
     attribute vec3 colour;
     uniform float uScale;
     uniform vec3 uSun;
-    varying vec4 vLook;
+    varying vec3 vLook;
     varying vec3 vColour;
     void main() {
       vec4 world = modelMatrix * vec4(position, 1.0);
@@ -440,59 +493,106 @@ export const puffMaterial = () => make({
     }
   `,
   fragmentShader: /* glsl */ `
-    varying vec4 vLook;
+    varying vec3 vLook;
     varying vec3 vColour;
     ${NOISE}
     void main() {
       vec2 p = gl_PointCoord * 2.0 - 1.0;
-      float lumps = noise(vec3(p * 2.2, vLook.w * 90.0)) * 0.65 + noise(vec3(p * 5.0, vLook.w * 50.0)) * 0.35;
+      float lumps = noise(vec3(p * 2.2, vLook.z * 90.0)) * 0.65 + noise(vec3(p * 5.0, vLook.z * 50.0)) * 0.35;
       float shape = 1.0 - smoothstep(0.25, 0.95, length(p) + (lumps - 0.5) * 0.8);
       // Lit from the top left, so a blob looks like a ball of dust.
       float shade = 0.7 + 0.75 * dot(p, vec2(-0.5, -0.6)) + 0.6 * (lumps - 0.5);
-      vec3 colour = vColour * shade + vec3(1.0, 0.2, 0.02) * vLook.z * 1.5 * (0.3 + lumps);
-      gl_FragColor = vec4(colour, shape * vLook.y);
+      gl_FragColor = vec4(vColour * shade, shape * vLook.y);
     }
   `,
 }, { uScale: { value: 1 } });
 
-export const pebbleMaterial = () => make({
-  vertexShader: /* glsl */ `
-    attribute float heat;
-    varying float vHeat;
-    varying vec3 vWorld;
-    void main() {
-      vHeat = heat;
-      vec4 world = modelMatrix * instanceMatrix * vec4(position, 1.0);
-      vWorld = world.xyz;
-      gl_Position = projectionMatrix * viewMatrix * world;
-    }
-  `,
+const instancedVertex = /* glsl */ `
+  varying vec3 vWorld, vRound, vTint;
+  void main() {
+    vec4 world = modelMatrix * instanceMatrix * vec4(position, 1.0);
+    vWorld = world.xyz;
+    vRound = normalize(mat3(modelMatrix * instanceMatrix) * normal);
+    vTint = instanceColor;
+    gl_Position = projectionMatrix * viewMatrix * world;
+  }
+`;
+
+// Lumps of soil and turf.
+export const clodMaterial = () => make({
+  vertexShader: instancedVertex,
   fragmentShader: /* glsl */ `
-    varying float vHeat;
-    varying vec3 vWorld;
+    varying vec3 vWorld, vRound, vTint;
     ${GLOBE}
     void main() {
       vec3 normal = normalize(cross(dFdx(vWorld), dFdy(vWorld)));
-      vec3 colour = vec3(0.27, 0.18, 0.12) * (0.12 + 1.5 * max(dot(normal, uSun), 0.0));
-      gl_FragColor = vec4(colour + MAGMA * vHeat * 2.5, 1.0);
+      gl_FragColor = vec4(vTint * (0.2 + 1.5 * max(dot(normal, uSun), 0.0)), 1.0);
     }
   `,
 });
 
-export const flashMaterial = () => make({
+// Big glossy drops of whatever got splashed.
+export const blobMaterial = () => make({
   transparent: true,
-  depthWrite: false,
-  depthTest: false,
-  blending: THREE.AdditiveBlending,
-  vertexShader: 'varying vec2 vUv; void main() { vUv = uv * 2.0 - 1.0; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+  vertexShader: instancedVertex,
   fragmentShader: /* glsl */ `
-    uniform float uGlow;
-    uniform vec3 uColour;
-    varying vec2 vUv;
+    varying vec3 vWorld, vRound, vTint;
+    ${GLOBE}
     void main() {
-      float r = length(vUv);
-      float glow = (exp(-r * r * 9.0) + 0.5 * exp(-r * r * 55.0)) * (1.0 - smoothstep(0.7, 1.0, r));
-      gl_FragColor = vec4(uColour * glow * uGlow, 1.0);
+      vec3 normal = normalize(vRound);
+      vec3 eye = normalize(cameraPosition - vWorld);
+      float rim = 1.0 - max(dot(normal, eye), 0.0);
+      float shine = pow(max(dot(normalize(uSun + eye), normal), 0.0), 60.0);
+      vec3 colour = vTint * (0.35 + 0.8 * max(dot(normal, uSun), 0.0) + 0.7 * rim * rim) + shine * 1.4;
+      gl_FragColor = vec4(colour, 0.72 + 0.28 * rim + shine);
     }
   `,
-}, { uGlow: { value: 0 }, uColour: { value: new THREE.Color(1, 0.6, 0.3) } });
+});
+
+// Worms, and roots, which are just worms with no face that can't be bothered.
+// `look` is a random number, how wriggly it is, and whether it's a root.
+export const wormMaterial = (jelly) => make({
+  vertexShader: /* glsl */ `
+    attribute vec3 look;
+    uniform float uTime;
+    varying vec3 vWorld, vRound, vShape;
+    varying float vRoot;
+    ${BENDY}
+    void main() {
+      vRoot = look.z;
+      vShape = position;
+      vec3 p = position;
+      p.xz *= mix(1.0, 0.45 * (1.0 - 0.85 * p.y), vRoot);
+      float t = uTime * mix(6.0, 1.3, vRoot) + look.x * 40.0;
+      p.x += look.y * sin(p.y * 5.0 - t) * p.y * 0.22;
+      p.z += look.y * cos(p.y * 4.0 - t * 0.8) * p.y * 0.14;
+      vec3 world = bend((instanceMatrix * vec4(p, 1.0)).xyz);
+      vWorld = world;
+      vRound = normalize(mat3(modelMatrix * instanceMatrix) * normal);
+      gl_Position = projectionMatrix * viewMatrix * vec4(world, 1.0);
+    }
+  `,
+  fragmentShader: /* glsl */ `
+    varying vec3 vWorld, vRound, vShape;
+    varying float vRoot;
+    ${GLOBE}
+    void main() {
+      vec3 normal = normalize(vRound);
+      vec3 eye = normalize(cameraPosition - vWorld);
+      vec3 colour = mix(vec3(0.95, 0.16, 0.2), vec3(0.2, 0.11, 0.05), vRoot);
+      if (vRoot < 0.5) {
+        colour *= 0.86 + 0.14 * smoothstep(-0.2, 0.5, sin(vShape.y * 60.0)); // rings
+        colour = mix(colour, vec3(1.0, 0.34, 0.3), smoothstep(0.03, 0.0, abs(vShape.y - 0.62) - 0.05)); // saddle
+      }
+      float shine = pow(max(dot(normalize(uSun + eye), normal), 0.0), 40.0) * (1.0 - vRoot);
+      colour = colour * (0.35 + 0.9 * max(dot(normal, uSun), 0.0)) + shine * 0.5;
+      if (vRoot < 0.5) { // two very surprised eyes, on both sides so that one pair always shows
+        vec2 e = vec2(abs(vShape.x) - 0.048, vShape.y - 0.9);
+        float r = length(e);
+        if (r < 0.042) colour = vec3(1.1);
+        if (r < 0.02) colour = vec3(0.01);
+      }
+      gl_FragColor = vec4(colour, 1.0);
+    }
+  `,
+}, { ...jelly });

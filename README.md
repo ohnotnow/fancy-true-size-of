@@ -2,7 +2,7 @@
 
 A globe where you can pick up a country and put it down somewhere else, with a flat Mercator map in the corner that shows how badly that projection stretches things.
 
-Countries are torn out of the ground, leaving a molten hole, and land with an impact scaled to their true size: Luxembourg goes "tink", Russia blots out the sun.
+Countries come up like stubborn bits of turf, leaving a hole and some surprised worms, and land like a heavy gummy sweet on a waterbed. The ripple is scaled to their true size: Luxembourg goes "blip", Russia makes the whole planet wobble.
 
 ## Running it
 
@@ -23,13 +23,13 @@ Then open http://localhost:5173. `npm test` checks the map maths.
 - Click the flat map to make it bigger.
 - Reload to put everything back.
 
-If your system asks for reduced motion, the shaking, flashes, flying rocks and wobbling are switched off. The picture drops in sharpness by itself on machines that can't keep up.
+If your system asks for reduced motion, the shaking, rippling, flying turf and wobbling are switched off. The picture drops in sharpness by itself on machines that can't keep up.
 
 ## How it's put together
 
 - `src/main.js`: the scene, the controls, and the pick up, hang and drop sequence
-- `src/shaders.js`: everything drawn by the graphics chip (ground, sea, clouds, air, rock, glow, dust)
-- `src/effects.js`: dust, rocks, flash, shockwave and scorch marks
+- `src/shaders.js`: everything drawn by the graphics chip (ground, sea, clouds, air, soil, glow, dust, worms), and the ripple that bends all of it
+- `src/effects.js`: dust, flying turf, splashes, worms and the start of each ripple
 - `src/mesh.js`: turns outlines into slabs of ground
 - `src/minimap.js`: the flat map and its jelly
 - `src/facts.js`: the one-line comparisons you get when a country lands
