@@ -1,4 +1,4 @@
-// Boils the Natural Earth files down to just what we draw: name, colour, outlines.
+// Boils the Natural Earth files down to just what we need: name, colour, population, outlines.
 // Usage: node scripts/build-data.mjs <admin_0_countries.geojson> <admin_0_map_units.geojson>
 import { readFileSync, writeFileSync } from 'node:fs';
 
@@ -26,6 +26,7 @@ const round = (n) => Math.round(n * 1000) / 1000;
 const countries = features.map(({ properties: p, geometry: g }) => ({
   name: RENAME[p.NAME_EN] ?? p.NAME_EN,
   colour: p.MAPCOLOR7,
+  people: p.POP_EST,
   polygons: (g.type === 'Polygon' ? [g.coordinates] : g.coordinates).map((rings) =>
     rings.map((ring) => ring.map(([lon, lat]) => [round(lon), round(lat)])),
   ),
