@@ -16,7 +16,7 @@ const PLURAL = /(Islands|Territories|Lands)$/;
 
 // The name as you'd say it in the middle of a sentence, or at the start of one.
 export const say = ({ name }) => (NEEDS_THE.test(name) ? 'the ' + name : name.replace(/^The /, 'the '));
-const Say = (country) => say(country).replace(/^the /, 'The ');
+export const Say = (country) => say(country).replace(/^the /, 'The ');
 
 function size(r, one, other) {
   const is = PLURAL.test(one.name) ? 'are' : 'is';
@@ -53,6 +53,16 @@ export function splash(country, stretch) {
   if (stretch === Infinity) return 'Splash! ' + Say(country) + ' gets so stretched on flat maps that they often just chop the bottom off.';
   if (stretch < 1.15) return 'Splash! ' + Say(country) + ' ' + (PLURAL.test(country.name) ? 'are' : 'is') + ' one of the few places flat maps get about right.';
   return 'Splash! Flat maps make ' + say(country) + ' look ' + count(stretch) + ' times too big.';
+}
+
+const is = (country, one, many) => (PLURAL.test(country.name) ? many : one);
+
+// What just happened, in a few words.
+export function title(guest, { host, hole, home }) {
+  if (host) return Say(guest) + is(guest, ' drops', ' drop') + ' in on ' + say(host);
+  if (home) return Say(guest) + is(guest, ' comes', ' come') + ' home';
+  if (hole) return Say(guest) + is(guest, ' finds', ' find') + ' a hole to sit in';
+  return Say(guest) + is(guest, ' goes', ' go') + ' for a paddle';
 }
 
 export const home = (country) => Say(country) + (PLURAL.test(country.name) ? ' are' : ' is') + ' back home. Nobody will ever know.';

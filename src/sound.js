@@ -97,6 +97,15 @@ export const chime = ready((n) => {
   tone({ type: 'triangle', from: pitch * 0.94, to: pitch, seconds: 0.45, level: 0.13, slide: 0.08 });
 });
 
+// The camera swooping in, and a brass tack going into cork.
+export const swoop = ready((seconds) => {
+  noise({ type: 'bandpass', from: 220, to: 900, seconds, shape: [[seconds * 0.6, 0.28], [seconds, 0]], q: 0.9 });
+});
+export const tack = ready(() => {
+  tone({ from: 230, to: 70, seconds: 0.16, level: 1, delay: 0.21 });
+  tone({ type: 'triangle', from: 3100, to: 2900, seconds: 0.35, level: 0.12, delay: 0.21 });
+});
+
 export const splat = ready(() => {
   noise({ from: 1700 + Math.random() * 900, to: 160, seconds: 0.16, shape: [[0.006, 0.5], [0.16, 0]], q: 1.5 });
   tone({ from: 260 + Math.random() * 120, to: 80, seconds: 0.13, level: 0.3 });

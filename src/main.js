@@ -11,6 +11,7 @@ import { MiniMap } from './minimap.js';
 import * as shaders from './shaders.js';
 import * as sound from './sound.js';
 import { parseCsv, Treats } from './treats.js';
+import { Visit } from './visit.js';
 
 const MAP_COLOURS = ['#e8998d', '#f2d388', '#a9c99a', '#e6b17e', '#c5a3c9', '#f0e2b6', '#8fc1b5'];
 const SEA_LEVEL = 0.9965; // just low enough to give every coast a bit of an edge
@@ -260,6 +261,8 @@ function placeCamera() {
   const halfView = Math.atan(Math.tan((camera.fov / 2) * RAD) * Math.min(1, camera.aspect));
   const fit = 1 / Math.sin(halfView * 0.86);
   camera.position.set(0, 0, 1 + (fit - 1) / view.zoom);
+  camera.quaternion.identity();
+  visit.aim();
 }
 
 // Degrees of turn that keep the ground under your finger.
@@ -390,6 +393,7 @@ function tearOut(country) {
   shadow.visible = true;
   factLabel.textContent = '';
   treats.clear();
+  visit.clear();
   aimedFrom = '';
   effects.tear(country, country.power);
   if (!calm()) shake = 0.3 + 0.4 * country.power;
@@ -442,6 +446,39 @@ function letGo() {
   sound.fall(falling.power, WIND_UP + DROP);
 }
 
+// Everyone next door. If nobody is (it's an island), then whoever is nearest.
+function neighboursOf(c, except) {
+  const mine = edgeOf(c, 300);
+  const middle = middleOf(c);
+  const reach = (spots, from) => Math.max(...spots.map((s) => s.angleTo(from)));
+  const far = reach(mine, middle) + 0.35;
+  const found = [];
+  for (const other of countries) {
+    if (other === c || other === except) continue;
+    const from = middleOf(other);
+    const away = from.angleTo(middle) - far;
+    if (away > 1) continue;
+    const theirs = edgeOf(other, 300);
+    if (away > reach(theirs, from)) continue;
+    let nearest = -1;
+    for (const a of mine) for (const b of theirs) nearest = Math.max(nearest, a.dot(b));
+    found.push({ other, gap: Math.acos(Math.min(1, nearest)), away: from.angleTo(middle) - spanOf(other) });
+  }
+  const touching = found.filter(({ gap }) => gap < 0.018);
+  return (touching.length ? touching : found.sort((a, b) => a.away - b.away).slice(0, 3)).map(({ other }) => other);
+}
+
+const visit = new Visit({
+  box: document.querySelector('#visit'),
+  canvas, camera, globe, calm, edgeOf, middleOf,
+  onTack: () => {
+    sound.tack();
+    if (!calm()) setTimeout(() => { shake = 0.5; }, 220);
+  },
+  onDone: ({ fact }) => { factLabel.textContent = fact; },
+  onParty: ({ guest, host }) => treats.launch({ guest, host, neighbours: host ? neighboursOf(host, guest) : [] }),
+});
+
 // Light up whatever we're hanging over, and put its name next to the shadow.
 const AIM_GLOW = [0.25, 0.8, 1];
 let aimedFrom = '';
@@ -487,8 +524,12 @@ function takeAim(c) {
   belowLabel.style.transform = 'translate(-50%, 0) translate(' + left.toFixed(1) + 'px, ' + top.toFixed(1) + 'px)';
 }
 
+// Over its own hole isn't enough. It has to be the right way round as well.
+const HOME = new THREE.Quaternion();
+const isHome = (country, hole) => hole === country && country.turn.angleTo(HOME) < 0.08;
+
 function factAbout(country, { country: under, hole }) {
-  if (hole === country) return facts.home(country);
+  if (isHome(country, hole)) return facts.home(country);
   if (under) return facts.compare(country, under);
   if (hole) return facts.plug(country, hole);
   return facts.splash(country, mapStretch(country.polygons, country.area));
@@ -515,13 +556,24 @@ function land() {
   }
   sound.land(power, wet);
   miniMap.plop(power);
-  factLabel.textContent = factAbout(country, found);
-  announcer.textContent = factLabel.textContent;
-  treats.launch(country);
+  const story = {
+    guest: country,
+    host: found.country,
+    title: facts.title(country, { host: found.country, hole: found.hole, home: isHome(country, found.hole) }),
+    fact: factAbout(country, found).replace(/^Splash! /, ''),
+  };
+  announcer.textContent = story.title + '. ' + story.fact;
+  visit.start(story);
 }
 
+let onlySkipping = false; // the first tap while the fact is up just hurries things along
 function tap(x, y) {
   sound.wake();
+  if (onlySkipping || visit.quiet) {
+    onlySkipping = false;
+    visit.skip();
+    return;
+  }
   if (held) return letGo();
   if (ripping || falling) return;
   const country = countryAt(x, y);
@@ -538,6 +590,8 @@ const keys = new Set();
 
 canvas.addEventListener('pointerdown', (e) => {
   canvas.setPointerCapture(e.pointerId);
+  onlySkipping = visit.quiet;
+  visit.skip();
   if (!fingers.size) travelled = 0;
   fingers.set(e.pointerId, [e.offsetX, e.offsetY]);
   if (fingers.size > 1) travelled = Infinity; // a pinch is never a tap
@@ -577,12 +631,14 @@ canvas.addEventListener('pointercancel', (e) => fingers.delete(e.pointerId));
 canvas.addEventListener('pointerleave', () => { mouse = null; });
 canvas.addEventListener('wheel', (e) => {
   e.preventDefault();
+  visit.skip();
   zoomBy(Math.exp(-e.deltaY * 0.0015));
 }, { passive: false });
 
 canvas.addEventListener('keydown', (e) => {
   if (e.metaKey || e.ctrlKey || e.altKey) return;
   usingKeys = true;
+  if (e.key.startsWith('Arrow') || e.key === '+' || e.key === '-') visit.skip();
   if (e.key.startsWith('Arrow')) keys.add(e.key);
   else if (e.key === '+' || e.key === '=') zoomBy(1.2);
   else if (e.key === '-') zoomBy(1 / 1.2);
@@ -678,6 +734,20 @@ function plummet(c, dt) {
   }
 }
 
+// While the fact is up, the two countries it's about are outlined to match.
+let outlined = [];
+function updateVisit(dt) {
+  const before = visit.close;
+  visit.update(dt);
+  if (!before && visit.close) sound.swoop(1);
+  if (visit.now?.partied && !treats.busy) visit.goHome();
+  const { guest, host } = visit.quiet ? visit.now : {};
+  for (const c of outlined) if (c !== guest && c !== host && c !== hovered && c !== ripping && c !== held) setGlow(c, WHITE_GLOW, 0);
+  if (guest) setGlow(guest, HELD_GLOW, 1.1);
+  if (host) setGlow(host, AIM_GLOW, 1.1);
+  outlined = [guest, host].filter(Boolean);
+}
+
 function moveCountries(dt) {
   since += dt;
   rumbling = 0;
@@ -701,7 +771,7 @@ function moveCountries(dt) {
       jiggle(c, dt);
       const fresh = busy ? 1 : Math.exp(-0.9 * (c.landed += dt));
       c.ground.uniforms.uGloss.value = c === ripping ? 0 : fresh * (busy ? 0.3 : 0.7);
-      if (!busy && c !== hovered && c !== below?.country) setGlow(c, HELD_GLOW, 1.1 * Math.exp(-3 * c.landed));
+      if (!busy && c !== hovered && c !== below?.country && !(visit.quiet && (c === visit.now.guest || c === visit.now.host))) setGlow(c, HELD_GLOW, 1.1 * Math.exp(-3 * c.landed));
       // Don't let the wobbles dip below whatever it's sitting on.
       if (!busy) height += Math.abs(c.wobble.ripple) + Math.max(0, c.wobble.flop) * 1.9;
     }
@@ -791,18 +861,21 @@ renderer.setAnimationLoop((now) => {
   clouds.rotation.y += dt * 0.004;
   clouds.updateMatrixWorld();
   shared.uCloudTurn.value.setFromMatrix4(matrix.copy(clouds.matrixWorld).transpose());
-  clouds.material.uniforms.uThickness.value = 0.8 / view.zoom ** 0.7;
+  clouds.material.uniforms.uThickness.value = (0.8 / view.zoom ** 0.7) * (1 - 0.75 * visit.close);
   // The stars drift a little as you turn, because they're so much further away.
   sky.quaternion.setFromAxisAngle(Y, -view.lon * RAD * 0.12).premultiply(yaw.setFromAxisAngle(X, view.lat * RAD * 0.12));
 
   const target = usingKeys ? centreOfGlobe() : !fingers.size && mouse;
-  hover(target && !held && !falling && !ripping ? countryAt(...target) : null, dt);
+  hover(target && !held && !falling && !ripping && !visit.quiet ? countryAt(...target) : null, dt);
   canvas.style.cursor = fingers.size ? 'grabbing' : hovered || held ? 'pointer' : 'grab';
   moveCountries(dt);
   moveWorms(dt);
   effects.update(dt);
   treats.update(dt);
-  const name = (ripping ?? held ?? falling ?? hovered)?.name ?? '';
+  updateVisit(dt);
+  // The big name keeps quiet until everyone has gone home.
+  const partying = visit.now && (!visit.now.partied || treats.busy);
+  const name = (ripping ?? held ?? falling ?? (partying ? null : hovered))?.name ?? '';
   if (nameLabel.textContent !== name) nameLabel.textContent = name;
 
   bobTime += real;
@@ -823,4 +896,4 @@ renderer.setAnimationLoop((now) => {
 });
 
 // Handy for poking at things from the browser console.
-globalThis.app = { treats, countries, view, miniMap, renderer, effects, shared, pickUp, letGo, countryAt, below: () => below, holding: () => held?.name ?? null, sharpness: () => sharpness };
+globalThis.app = { visit, neighboursOf, treats, countries, view, miniMap, renderer, effects, shared, pickUp, letGo, countryAt, below: () => below, holding: () => held?.name ?? null, sharpness: () => sharpness };

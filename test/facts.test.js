@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { compare, splash } from '../src/facts.js';
+import { compare, splash, title } from '../src/facts.js';
 
 const place = (name, area, people) => ({ name, area, people });
 const uk = place('United Kingdom', 244, 66.8e6);
@@ -21,4 +21,13 @@ test('a splash says how much flat maps exaggerate', () => {
   assert.equal(splash(uk, 2.7), 'Splash! Flat maps make the United Kingdom look 2.7 times too big.');
   assert.match(splash(place('Kenya'), 1.0), /about right/);
   assert.match(splash(place('Antarctica'), Infinity), /chop the bottom off/);
+});
+
+test('says what kind of visit it is', () => {
+  const falklands = place('Falkland Islands');
+  assert.equal(title(uk, { host: australia }), 'The United Kingdom drops in on Australia');
+  assert.equal(title(falklands, { host: uk }), 'The Falkland Islands drop in on the United Kingdom');
+  assert.equal(title(uk, { hole: uk, home: true }), 'The United Kingdom comes home');
+  assert.equal(title(uk, { hole: australia }), 'The United Kingdom finds a hole to sit in');
+  assert.equal(title(falklands, {}), 'The Falkland Islands go for a paddle');
 });

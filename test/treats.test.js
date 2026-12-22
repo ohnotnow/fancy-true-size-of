@@ -21,6 +21,10 @@ test('every treat belongs to a real country, and has a picture and a name', () =
   assert.deepEqual(treats.filter((t) => !countries.includes(t.country) || !t.emoji || !t.treat), []);
 });
 
+test('every treat is either food or not', () => {
+  assert.deepEqual(treats.filter((t) => !['food', 'other'].includes(t.kind)), []);
+});
+
 test('every place is a real spot on the globe', () => {
   const wrong = treats.filter((t) => t.place && !(([lat, lon, more]) => Math.abs(lat) <= 90 && Math.abs(lon) <= 180 && more === undefined)(t.place.split(' ').map(Number)));
   assert.deepEqual(wrong, []);
