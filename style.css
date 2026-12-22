@@ -1,0 +1,80 @@
+* { box-sizing: border-box; margin: 0; }
+
+body {
+  height: 100dvh;
+  overflow: hidden;
+  background: #14213d;
+  color: #f7efd8;
+  font: 1.25rem/1.4 Georgia, serif;
+}
+
+#globe {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  outline: none;
+}
+
+/* Marks what space will pick up. Only there when you're using the keyboard. */
+#target {
+  display: none;
+  position: absolute;
+  left: 34%;
+  top: 50%;
+  width: 3rem;
+  height: 3rem;
+  translate: -50% -50%;
+  border: 4px solid #fff;
+  border-radius: 50%;
+  outline: 3px solid #14213d;
+  pointer-events: none;
+}
+#globe:focus-visible + #target { display: block; }
+
+#name {
+  position: absolute;
+  left: 1.5rem;
+  top: 1rem;
+  font-size: clamp(2rem, 5vw, 4rem);
+  line-height: 1.1;
+  pointer-events: none;
+}
+
+aside {
+  position: absolute;
+  right: 1.5rem;
+  bottom: 1rem;
+  width: clamp(18rem, 32vw, 44rem);
+  text-align: right;
+}
+.big-map aside { width: min(94vw, 100dvh); }
+
+#map {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 4px solid #f7efd8;
+  background: none;
+  cursor: zoom-in;
+}
+.big-map #map { cursor: zoom-out; }
+#map canvas { display: block; width: 100%; }
+
+a { color: inherit; }
+#map:focus-visible, a:focus-visible { outline: 4px solid #f2d388; outline-offset: 3px; }
+
+@media (orientation: portrait) {
+  #target { left: 50%; top: 38%; }
+  aside { width: calc(100vw - 3rem); max-width: 34rem; }
+  .big-map aside { max-width: none; }
+}
+
+.unseen {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
