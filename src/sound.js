@@ -28,7 +28,7 @@ export function wake() {
 }
 
 // Filtered hiss. `shape` is a list of [seconds from now, loudness].
-function noise({ type = 'lowpass', from, to = from, seconds, shape, q = 0.7 }) {
+function noise({ type = 'lowpass', from, to = from, seconds, shape, q = 0.7, into = out }) {
   const now = audio.currentTime;
   const source = audio.createBufferSource();
   source.buffer = hiss;
@@ -41,7 +41,7 @@ function noise({ type = 'lowpass', from, to = from, seconds, shape, q = 0.7 }) {
   const gain = audio.createGain();
   gain.gain.setValueAtTime(0, now);
   for (const [at, level] of shape) gain.gain.linearRampToValueAtTime(level, now + at);
-  source.connect(filter).connect(gain).connect(out);
+  source.connect(filter).connect(gain).connect(into);
   source.start(now, Math.random() * 3);
   source.stop(now + seconds + 0.1);
 }
@@ -73,7 +73,7 @@ function tone({ type = 'sine', from, to, seconds, level, delay = 0, slide = 0.7,
   source.stop(now + seconds + 0.05);
 }
 
-const ready = (play) => (...details) => { if (audio) play(...details); };
+const ready = (play) => (...details) => (audio ? play(...details) : undefined);
 
 // Pulling: a low grumble, with roots pinging as they give way.
 export const rumble = ready((power, seconds) => {
@@ -101,10 +101,60 @@ export const chime = ready((n) => {
 export const swoop = ready((seconds) => {
   noise({ type: 'bandpass', from: 220, to: 900, seconds, shape: [[seconds * 0.6, 0.28], [seconds, 0]], q: 0.9 });
 });
-export const tack = ready(() => {
-  tone({ from: 230, to: 70, seconds: 0.16, level: 1, delay: 0.21 });
-  tone({ type: 'triangle', from: 3100, to: 2900, seconds: 0.35, level: 0.12, delay: 0.21 });
+export const tack = ready((delay) => {
+  tone({ from: 230, to: 70, seconds: 0.16, level: 1, delay });
+  tone({ type: 'triangle', from: 3100, to: 2900, seconds: 0.35, level: 0.12, delay });
 });
+
+// A muted trombone. `notes` is a list of [seconds from now, seconds long, pitch, pitch it ends on].
+function trombone(notes, level, into) {
+  for (const [at, seconds, from, to] of notes) {
+    const now = audio.currentTime + at;
+    const source = audio.createOscillator();
+    source.type = 'sawtooth';
+    source.frequency.setValueAtTime(from * 0.96, now);
+    source.frequency.exponentialRampToValueAtTime(from, now + 0.06);
+    source.frequency.setValueAtTime(from, now + seconds * 0.4);
+    source.frequency.exponentialRampToValueAtTime(to, now + seconds);
+    const mute = audio.createBiquadFilter(); // opening and closing this is what goes "wah"
+    mute.Q.value = 3;
+    mute.frequency.setValueAtTime(350, now);
+    mute.frequency.exponentialRampToValueAtTime(1500, now + Math.min(0.14, seconds * 0.4));
+    mute.frequency.exponentialRampToValueAtTime(380, now + seconds);
+    const gain = audio.createGain();
+    gain.gain.setValueAtTime(0, now);
+    gain.gain.linearRampToValueAtTime(level, now + 0.04);
+    gain.gain.setValueAtTime(level, now + seconds * 0.6);
+    gain.gain.linearRampToValueAtTime(0, now + seconds);
+    source.connect(mute).connect(gain).connect(into);
+    source.start(now);
+    source.stop(now + seconds + 0.02);
+  }
+}
+
+// Long noises that might have to stop early. Gives back a way to hush them.
+function hushable(play) {
+  const into = audio.createGain();
+  into.connect(out);
+  play(into);
+  return () => into.gain.setTargetAtTime(0, audio.currentTime, 0.04);
+}
+
+// The flat map's balloon going down: a long hiss, and a trombone that's sorry to see it go.
+// `beats` is when each note starts, as a fraction of the whole, with 1 on the end.
+const timed = (pitches, seconds, beats) => pitches.map(([from, to], i) => [beats[i] * seconds, (beats[i + 1] - beats[i]) * seconds, from, to]);
+export const deflate = ready((seconds, beats) => hushable((into) => {
+  noise({ type: 'highpass', from: 3800, to: 1500, seconds, shape: [[0.03, 0.22], [seconds * 0.7, 0.12], [seconds, 0]], into });
+  trombone(timed([[294, 290], [277, 273], [262, 258], [247, 185]], seconds, beats), 0.3, into);
+}));
+// And the other way: a bicycle pump, and a trombone that's rather pleased with itself.
+export const inflate = ready((seconds, beats) => hushable((into) => {
+  trombone(timed([[196, 200], [247, 252], [294, 300], [370, 392]], seconds, beats), 0.3, into);
+  for (const [at, long] of timed([[], [], [], []], seconds, beats)) {
+    const puff = Math.min(0.3, long);
+    noise({ type: 'bandpass', from: 900, to: 2600, seconds: at + puff, shape: [[at, 0], [at + puff * 0.6, 0.3], [at + puff, 0]], q: 1, into });
+  }
+}));
 
 // Something edible going past your ear.
 export const whoosh = ready(() => {

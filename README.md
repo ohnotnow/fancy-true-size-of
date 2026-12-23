@@ -23,7 +23,7 @@ Then open http://localhost:5173. `npm test` checks the map maths.
 - Click the flat map to make it bigger.
 - Reload to put everything back.
 
-If your system asks for reduced motion, the shaking, rippling, flying turf and wobbling are switched off. The picture drops in sharpness by itself on machines that can't keep up.
+If your system asks for reduced motion, the shaking, rippling, flying turf and wobbling are switched off, and the balloon just appears and disappears. The picture drops in sharpness by itself on machines that can't keep up.
 
 ## How it's put together
 
@@ -32,7 +32,8 @@ If your system asks for reduced motion, the shaking, rippling, flying turf and w
 - `src/effects.js`: dust, flying turf, splashes, worms and the start of each ripple
 - `src/mesh.js`: turns outlines into slabs of ground
 - `src/minimap.js`: the flat map and its jelly
-- `src/visit.js`: what happens after a landing, and when: the swoop, the brass tack, the party
+- `src/visit.js`: what happens after a landing, and when: the swoop, the balloon, the brass tack, the party
+- `src/balloon.js`: the flat map's version of a country, which floats off the map and gets popped
 - `src/party.js`: who comes, what they bring, and everything that gets thrown
 - `src/banter.js`: the words
 - `src/csv.js`: reads the data files
@@ -52,7 +53,9 @@ The clouds are made up by a shader when the page loads.
 
 ## Dropping in
 
-One country doesn't land *on* another, it drops *in* on it. After the wobble, the camera swoops in and a brass tack pins up the key fact for a few seconds. Then there's a party. The visitor brings something, the host gets something out, and the neighbours lob theirs in through the window. If two of them have had the same idea ("Call that a doughnut? THIS is a doughnut!"), there's a food fight.
+One country doesn't land *on* another, it drops *in* on it. After the wobble, the camera swoops in while a second copy of the visitor peels off the flat map, at the size the flat map claims it is next to the host, and hangs there like a balloon. After a couple of seconds, or as soon as you tap, a brass tack goes in and it sags, with a sad trombone, until it's exactly the shape and size of the real one. Then you get the truth. A country the flat map shrinks puffs up to its real size instead. Tap again to skip to the end. If the flat map is within about 25% of the truth, there's no balloon and the card says so. Antarctica doesn't get one either, because on a Mercator map it goes on for ever.
+
+Then there's a party. The visitor brings something, the host gets something out, and the neighbours lob theirs in through the window. If two of them have had the same idea ("Call that a doughnut? THIS is a doughnut!"), there's a food fight.
 
 Everything stays on the table afterwards. Tap the food to throw it yourself, or tap its name to look it up. Turn or zoom the globe and everyone goes home.
 

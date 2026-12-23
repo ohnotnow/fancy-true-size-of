@@ -49,6 +49,30 @@ export function compare(one, other) {
   return start + (surprise ? ', but ' : ', and ') + has + people(q, surprise ? 'only ' : '') + (surprise ? '!' : '.');
 }
 
+const FAIR = 1.25; // the flat map can be this far out before we make a fuss
+
+// What the flat map claims, and then the truth. `stretch` is how many times more it exaggerates
+// one than the other. When it's near enough right, there's no fib to pop.
+export function flatMap(one, other, stretch) {
+  if (!Number.isFinite(stretch) || !stretch) return null; // Antarctica, which goes on for ever
+  const fair = stretch < FAIR && stretch > 1 / FAIR;
+  if (!other) return fair ? null : { claim: 'The flat map says ' + say(one) + is(one, ' is', ' are') + ' this big.', truth: "That's " + count(stretch) + ' times too big!' };
+  const r = one.area / other.area;
+  const [claimed, real] = [size(r * stretch, one, other), size(r, one, other)];
+  if (fair || claimed === real) return { fair: true, claim: Say(one) + ' ' + real + '.', truth: 'Fair enough, the flat map got this one about right.' };
+  return { claim: 'The flat map says ' + say(one) + ' ' + claimed + '.', truth: really(r, one, r * stretch) };
+}
+
+function really(r, one, claimed) {
+  if (r < 0.095) return is(one, 'It', 'They') + ' would really fit inside ' + count(1 / r) + ' times!';
+  const start = is(one, "It's really ", "They're really ");
+  if (r < 0.8) return start + fraction(r) + (claimed >= 0.095 && claimed < 0.8 ? '!' : ' the size!');
+  if (r < 0.93) return start + 'a bit smaller!';
+  if (r < 1.08) return start + 'about the same size!';
+  if (r < 1.25) return start + 'a bit bigger!';
+  return start + (count(r) === '2' ? 'twice' : count(r) + ' times') + ' the size!';
+}
+
 // For two countries with a real war or occupation between them: how big they are, and no more.
 export function plainly(one, other) {
   const [big, small] = one.area > other.area ? [one, other] : [other, one];

@@ -3,6 +3,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { Balloon } from './balloon.js';
 import { Effects, makeWorms } from './effects.js';
 import { parseCsv } from './csv.js';
 import * as facts from './facts.js';
@@ -471,9 +472,16 @@ function neighboursOf(c, except) {
 const visit = new Visit({
   box: document.querySelector('#visit'),
   canvas, camera, globe, calm, edgeOf, middleOf,
-  onTack: () => {
-    sound.tack();
-    if (!calm()) setTimeout(() => { shake = 0.5; }, 220);
+  balloon: new Balloon({
+    canvas: document.querySelector('#visit canvas'),
+    whereOnMap: (c) => miniMap.whereIs(c),
+    calm,
+    onSag: sound.deflate,
+    onPuff: sound.inflate,
+  }),
+  onTack: (seconds) => {
+    sound.tack(seconds);
+    if (!calm()) setTimeout(() => { shake = 0.5; }, seconds * 1000);
   },
   onDone: ({ fact }) => { factLabel.textContent = fact; },
   onParty: ({ guest, host, quiet }) => {
@@ -535,7 +543,17 @@ function factAbout(country, { country: under, hole }) {
   if (isHome(country, hole)) return facts.home(country);
   if (under) return facts.compare(country, under);
   if (hole) return facts.plug(country, hole);
-  return facts.splash(country, mapStretch(country.polygons, country.area));
+  return facts.splash(country, stretchOf(country)).replace(/^Splash! /, '');
+}
+
+const stretchOf = (c) => mapStretch(c.polygons, c.area);
+
+// The flat map's side of the story, for the card. Not for a country in a hole: there's nothing to compare.
+function tallStory(guest, { country: host, hole }) {
+  if (hole && !host) return null;
+  const [guestStretch, hostStretch] = [stretchOf(guest), host ? stretchOf(host) : 1];
+  const told = facts.flatMap(guest, host, guestStretch / hostStretch);
+  return told && { words: told.claim, truth: told.truth, balloon: told.fair ? null : { guest, guestStretch, hostStretch } };
 }
 
 function land() {
@@ -561,14 +579,17 @@ function land() {
   miniMap.plop(power);
   // Some of them are at war for real. Show how big they are, and leave it at that.
   const quiet = Boolean(found.country) && party.between(country, found.country) === 'quiet';
+  const fact = quiet ? facts.plainly(country, found.country) : factAbout(country, found);
   const story = {
     guest: country,
     host: found.country,
     quiet,
     title: facts.title(country, { host: found.country, hole: found.hole, home: isHome(country, found.hole), quiet }),
-    fact: quiet ? facts.plainly(country, found.country) : factAbout(country, found).replace(/^Splash! /, ''),
+    fact,
+    words: fact,
+    ...(quiet ? null : tallStory(country, found)),
   };
-  announcer.textContent = story.title + '. ' + story.fact;
+  announcer.textContent = [story.title + '.', story.balloon && story.words, story.truth, fact].filter(Boolean).join(' ');
   visit.start(story);
 }
 
@@ -576,8 +597,8 @@ let onlySkipping = false; // the first tap while the fact is up just hurries thi
 function tap(x, y) {
   sound.wake();
   if (onlySkipping || visit.quiet) {
+    if (!onlySkipping) visit.skip(); // a finger has already done it, on the way down
     onlySkipping = false;
-    visit.skip();
     return;
   }
   if (held) return letGo();

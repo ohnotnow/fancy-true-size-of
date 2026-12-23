@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { compare, plainly, splash, title } from '../src/facts.js';
+import { compare, flatMap, plainly, splash, title } from '../src/facts.js';
 
 const place = (name, area, people) => ({ name, area, people });
 const uk = place('United Kingdom', 244, 66.8e6);
@@ -30,6 +30,30 @@ test('says what kind of visit it is', () => {
   assert.equal(title(uk, { hole: uk, home: true }), 'The United Kingdom comes home');
   assert.equal(title(uk, { hole: australia }), 'The United Kingdom finds a hole to sit in');
   assert.equal(title(falklands, {}), 'The Falkland Islands go for a paddle');
+});
+
+test('the flat map tells a fib, and then you get the truth', () => {
+  const mali = place('Mali', 1240, 19.7e6);
+  const greenland = place('Greenland', 2166, 56e3);
+  const falklands = place('Falkland Islands', 12, 3398);
+  assert.deepEqual(flatMap(uk, mali, 2.66), {
+    claim: 'The flat map says the United Kingdom is half the size of Mali.', truth: "It's really a fifth!",
+  });
+  assert.deepEqual(flatMap(mali, greenland, 1 / 15), {
+    claim: 'The flat map says Mali would fit inside Greenland 26 times.', truth: "It's really half the size!",
+  });
+  assert.deepEqual(flatMap(falklands, mali, 2.5), {
+    claim: 'The flat map says the Falkland Islands would fit inside Mali 41 times.', truth: 'They would really fit inside 100 times!',
+  });
+  assert.deepEqual(flatMap(uk, undefined, 2.9), { claim: 'The flat map says the United Kingdom is this big.', truth: "That's 2.9 times too big!" });
+});
+
+test('admits it when the flat map is about right, or has no answer at all', () => {
+  const kenya = place('Kenya', 580, 52e6);
+  const uganda = place('Uganda', 241, 44e6);
+  assert.equal(flatMap(kenya, uganda, 1.01).fair, true);
+  assert.equal(flatMap(kenya, undefined, 1.01), null);
+  for (const stretch of [Infinity, 0, NaN]) assert.equal(flatMap(kenya, uganda, stretch), null); // Antarctica
 });
 
 test('says nothing but the size when two countries are at war', () => {

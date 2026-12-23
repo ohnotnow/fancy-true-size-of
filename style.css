@@ -113,6 +113,7 @@ body {
 /* The key fact, pinned up with a brass tack. */
 #visit { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 3; }
 #visit[hidden], #visit [hidden] { display: none; }
+#visit canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 #visit .tag {
   position: absolute;
   left: 0;
@@ -139,6 +140,7 @@ body {
 }
 #visit .title { font-size: 1.3rem; font-style: italic; }
 #visit .words { margin-top: 0.3rem; font-size: clamp(1.6rem, 2.6vw, 2.5rem); line-height: 1.2; }
+#visit .truth { margin-top: 0.4rem; color: #b0104c; font-size: clamp(1.6rem, 2.6vw, 2.5rem); font-weight: bold; line-height: 1.2; }
 #visit .words .guest { color: #b0104c; }
 #visit .words .host { color: #07567f; }
 #visit .card i {
@@ -155,9 +157,15 @@ body {
     conic-gradient(from 20deg, #8a5a12, #ffe9a0, #b97f1e, #fff3bd, #94631a, #f3cf72, #8a5a12);
   box-shadow: inset 0 0 0.5rem rgb(70 40 0 / 0.6), 0.25rem 0.4rem 0.5rem rgb(0 0 0 / 0.5);
 }
-#visit.pinned .card { animation: slap 0.75s 0.02s both; }
-#visit.pinned i { animation: tack 0.24s cubic-bezier(0.7, 0, 1, 0.6) both; }
-#visit.pinned .tag, #visit.calm { animation: appear 0.4s both; }
+#visit.pinned:not(.calm) .card { animation: slap 0.75s 0.02s both; }
+#visit.pinned:not(.calm) i { animation: tack 0.24s cubic-bezier(0.7, 0, 1, 0.6) both; }
+#visit.popped:not(.calm) i { animation: tack 0.53s cubic-bezier(0.5, 0, 0.9, 0.6) both; }
+#visit .tag, #visit.calm { animation: appear 0.4s both; }
+/* The flat map's balloon is on its way, then it's up, then the tack gets it, then it has gone down. */
+#visit.floating > :not(canvas), #visit.waiting :is(i, .truth), #visit.popped:not(.truthful) .truth { visibility: hidden; }
+#visit.waiting:not(.calm) .card { animation: hop 0.32s cubic-bezier(0.3, 1.9, 0.5, 1) both; }
+#visit.popped:not(.calm) .card { animation: struck 0.55s 0.49s both; }
+#visit.truthful:not(.calm) .truth { animation: hop 0.32s cubic-bezier(0.3, 1.9, 0.5, 1) both; }
 #visit.leaving { transition: opacity 0.5s; opacity: 0; }
 #visit.leaving .card { transition: translate 0.55s ease-in, scale 0.55s ease-in; translate: 30vw -40vh; scale: 0.35; }
 #visit.calm.leaving .card { translate: none; scale: none; }
@@ -174,6 +182,12 @@ body {
   68% { transform: rotate(1.2deg); }
   84% { transform: rotate(-0.5deg); }
   to { transform: none; }
+}
+@keyframes struck {
+  12% { transform: scale(0.94) rotate(2.5deg); }
+  38% { transform: rotate(-2.2deg); }
+  60% { transform: rotate(1.2deg); }
+  82% { transform: rotate(-0.5deg); }
 }
 @keyframes appear { from { opacity: 0; } }
 

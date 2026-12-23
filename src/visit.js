@@ -1,18 +1,24 @@
-// What happens after a landing, one thing at a time: the wobble, then the camera swoops in and
-// a brass tack pins up the key fact, then it pulls back and the party starts.
+// What happens after a landing, one thing at a time: the wobble, then the camera swoops in while
+// the flat map's version floats over, then a brass tack goes in and it sags to its real size, then you
+// get the truth, then the camera pulls back and the party starts.
 import * as THREE from 'three';
+import { SAG_SECONDS } from './balloon.js';
 
 const SWOOP = 1; // seconds, each way
 // How far the camera leans back, so that you see the slab and not just its lid. Less for the party.
 const TILT = 0.62;
 const PARTY_TILT = 0.3;
+const FIB = 2; // seconds to enjoy the balloon, unless somebody taps
+// Seconds for the tack to go in. Slower when there's a balloon, so that you see it coming.
+const TACK = 0.21;
+const SLOW_TACK = 0.5;
 
 const smooth = (t) => t * t * t * (t * (6 * t - 15) + 10);
 const clamp = THREE.MathUtils.clamp;
 
 export class Visit {
-  constructor({ box, canvas, camera, globe, calm, edgeOf, middleOf, onTack, onDone, onParty }) {
-    Object.assign(this, { box, canvas, camera, globe, calm, edgeOf, middleOf, onTack, onDone, onParty });
+  constructor({ box, canvas, camera, globe, calm, edgeOf, middleOf, balloon, onTack, onDone, onParty }) {
+    Object.assign(this, { box, canvas, camera, globe, calm, edgeOf, middleOf, balloon, onTack, onDone, onParty });
     this.card = box.querySelector('.card');
     this.tags = { guest: box.querySelector('.guest'), host: box.querySelector('.host') };
     this.now = null;
@@ -22,28 +28,50 @@ export class Visit {
     this.distance = 1;
   }
 
-  start({ guest, host, title, fact, quiet }) {
+  // `words` and `truth` go on the card. With a balloon, the truth has to wait until it has gone down.
+  start({ guest, host, title, words, truth = '', fact, quiet, balloon }) {
     this.clear();
     this.back = 0;
     const size = (c) => Math.sqrt(c.area / Math.PI);
     const narrow = Math.min(1, this.canvas.clientWidth / this.canvas.clientHeight);
     // Get both of them in the picture, unless one is so big that you'd lose the other.
-    const span = Math.max(size(guest), host ? Math.min(size(host), size(guest) * 5) : 0);
+    const puffed = balloon ? Math.sqrt(balloon.guestStretch / balloon.hostStretch) : 1;
+    const span = Math.max(size(guest) * Math.max(1, puffed * 0.8), host ? Math.min(size(host), size(guest) * 5) : 0);
     this.distance = clamp((span * 8.5) / narrow, 0.32, 2.4);
     this.at.copy(this.middleOf(guest));
     const swoop = this.calm() ? 0.5 : 0.8 + 0.5 * guest.power;
     const tack = swoop + (this.calm() ? 0 : SWOOP);
-    const words = (title + ' ' + fact).split(' ').length;
-    this.now = { guest, host, title, fact, quiet, t: 0, swoop, tack, leave: tack + 1.1 + 0.135 * words, pinned: false, left: false, partied: false };
+    // You've had time to read the rest while the balloon was up.
+    const toRead = (balloon ? truth : title + ' ' + words + ' ' + truth).split(' ').length;
+    const read = 1.1 + 0.135 * toRead;
+    this.now = {
+      guest, host, title, words, truth, fact, quiet, balloon, t: 0, swoop, tack, read, pop: tack, told: tack, leave: tack + read,
+      floating: false, pinned: false, popped: !balloon, truthful: !balloon, left: false, partied: false,
+    };
+    if (balloon) this.popAt(tack + FIB);
+  }
+
+  popAt(pop) {
+    const { now } = this;
+    now.pop = pop;
+    now.told = pop + (this.calm() ? 0 : SLOW_TACK + SAG_SECONDS);
+    now.leave = now.told + now.read;
   }
 
   // Is the fact up, or about to be? Then nothing else should be grabbing attention.
   get quiet() { return Boolean(this.now) && !this.now.left; }
 
-  // Somebody wants to get on: hurry the fact along, or give them the camera back.
+  // Somebody wants to get on: pop the balloon, or let it all out at once, or hurry the fact along, or give them the camera back.
   skip() {
-    if (this.quiet) this.now.t = Math.max(this.now.t, this.now.leave);
-    else this.goHome();
+    const { now } = this;
+    if (!this.quiet) this.goHome();
+    else if (!now.popped) this.popAt(Math.min(now.pop, Math.max(now.t, now.tack + 0.5))); // not before you can see it
+    else if (now.balloon && now.t < (now.truthful ? now.told : now.pop) + 0.8) return; // a double tap shouldn't lose the joke
+    else if (!now.truthful) {
+      this.balloon.finish();
+      now.told = now.t;
+      now.leave = now.told + now.read;
+    } else now.t = Math.max(now.t, now.leave);
   }
 
   goHome() {
@@ -54,6 +82,7 @@ export class Visit {
     this.now = null;
     this.box.hidden = true;
     this.box.className = '';
+    this.balloon.clear();
     clearTimeout(this.tidying);
   }
 
@@ -65,7 +94,27 @@ export class Visit {
     else if (now?.left) this.back = Math.min(1, this.back + dt / SWOOP);
     if (!now) return;
     now.t += dt;
+    if (now.balloon) {
+      // Off the map as the camera swoops, so that it gets there in time for the card.
+      if (!now.floating && now.t >= now.swoop) {
+        now.floating = true;
+        this.box.hidden = false;
+        this.box.className = 'floating';
+        this.balloon.start(now.balloon);
+      }
+      this.balloon.update(dt, this.underfoot(now.guest), this.toScreen(now.guest));
+    }
     if (!now.pinned && now.t >= now.tack && now.t < now.leave) this.pin();
+    if (!now.popped && now.t >= now.pop) {
+      now.popped = true;
+      this.box.classList.replace('waiting', 'popped');
+      this.balloon.pop(SLOW_TACK);
+      this.onTack(this.calm() ? TACK : SLOW_TACK);
+    }
+    if (!now.truthful && now.t >= now.told) {
+      now.truthful = true;
+      this.box.classList.add('truthful');
+    }
     if (now.pinned && !now.left) this.placeTags();
     if (!now.left && now.t >= now.leave) {
       now.left = true;
@@ -112,13 +161,31 @@ export class Visit {
     return this.edgeOf(country, 60).map((spot) => this.project(spot)).filter(Boolean);
   }
 
+  // Where a country's middle is on screen, then how far a radian east and north would take you.
+  underfoot(country) {
+    const middle = new THREE.Vector3().fromArray(country.middle);
+    const east = new THREE.Vector3(0, 1, 0).cross(middle).normalize();
+    const north = middle.clone().cross(east);
+    const step = 0.01;
+    const [at, e, n] = [null, east, north].map((way) =>
+      this.project((way ? middle.clone().addScaledVector(way, step) : middle.clone()).normalize().applyQuaternion(country.turn)));
+    return at && e && n && [...at, ...[e, n].flatMap(([x, y]) => [(x - at[0]) / step, (y - at[1]) / step])];
+  }
+
+  // Takes any point of a country, as it was at home, to where it is on screen now.
+  toScreen({ mesh }) {
+    return new THREE.Matrix4().multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse).multiply(mesh.matrixWorld);
+  }
+
   pin() {
     const { now, card } = this;
     now.pinned = true;
-    const [title, words] = card.querySelectorAll('p');
+    const [title, words, truth] = card.querySelectorAll('p');
     title.textContent = now.title;
+    truth.textContent = now.truth;
+    truth.hidden = !now.truth;
     // Names are in the same colours as the outlines.
-    words.replaceChildren(now.fact);
+    words.replaceChildren(now.words);
     for (const [who, country] of [['guest', now.guest], ['host', now.host]]) {
       if (!country) continue;
       for (const node of [...words.childNodes]) {
@@ -131,10 +198,10 @@ export class Visit {
       }
     }
     this.box.hidden = false;
-    this.box.className = this.calm() ? 'calm' : 'pinned';
+    this.box.className = (this.calm() ? 'calm ' : '') + (now.balloon ? 'waiting' : 'pinned');
     this.placeTags();
     this.placeCard();
-    this.onTack();
+    if (!now.balloon) this.onTack(TACK);
   }
 
   // Just below the visitor, wherever that has ended up on screen.

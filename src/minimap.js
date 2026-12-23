@@ -21,11 +21,11 @@ function flatten(country, m, nearLon = 0) {
     lon,
     y: mercatorY(Math.asin(centre[1])),
     poleY,
-    rings: country.polygons.flat().map(({ v, seam }) => ({ ...mercatorRing(v, m, lon), seam })),
+    rings: country.polygons.flat().map(({ v, seam }) => ({ ...mercatorRing(v, m, lon), v, seam })),
   };
 }
 
-function toPaths({ rings, poleY, lon }) {
+function toPaths({ rings, poleY, lon, y }) {
   // A ring that goes round a pole has no left or right end to close neatly, so draw it as
   // one long coastline, several laps of the world wide, and close it out of sight.
   const round = rings.some((r) => r.turns);
@@ -42,10 +42,10 @@ function toPaths({ rings, poleY, lon }) {
       for (let i = 1; i <= n; i++) {
         const last = i === n;
         const x = shift + (last ? xy[0] + turns * TAU : xy[i * 2]);
-        const y = last ? -xy[1] : -xy[i * 2 + 1];
-        fill.lineTo(x, y);
-        if (seam[i - 1]) line.moveTo(x, y);
-        else line.lineTo(x, y);
+        const down = last ? -xy[1] : -xy[i * 2 + 1];
+        fill.lineTo(x, down);
+        if (seam[i - 1]) line.moveTo(x, down);
+        else line.lineTo(x, down);
         if (x < min) min = x;
         if (x > max) max = x;
       }
@@ -57,7 +57,7 @@ function toPaths({ rings, poleY, lon }) {
       fill.closePath();
     }
   }
-  return { fill, line, min, max, only: round ? -Math.round(lon / TAU) : null };
+  return { fill, line, rings, min, max, centre: [lon, -y], only: round ? -Math.round(lon / TAU) : null };
 }
 
 export class MiniMap {
@@ -117,6 +117,13 @@ export class MiniMap {
     }
     for (const c of this.placed) this.paint(ctx, c.placedPaths, { fill: c.css, width: 1.5 });
     this.dirty = true;
+  }
+
+  // Where a country's home is on the page: [x, y], then a radian east and a radian north, in pixels.
+  whereIs({ homePaths: { centre: [x, y] } }) {
+    const { left, top, width } = this.canvas.getBoundingClientRect();
+    const scale = width / TAU;
+    return [left + (x + Math.PI) * scale, top + (y + TOP) * scale, scale, 0, 0, -scale];
   }
 
   // `m` is how far the country has been turned from home.
