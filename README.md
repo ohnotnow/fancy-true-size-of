@@ -9,6 +9,8 @@ Countries come up like stubborn bits of turf, leaving a hole and some surprised 
 Needs Node with npm 11.10 or later, and Python 3 for the little web server.
 
 ```
+git clone https://github.com/ohnotnow/fancy-true-size-of.git
+cd fancy-true-size-of
 npm install
 npm start
 ```
@@ -100,3 +102,7 @@ Say what people look like when it matters. Left to itself, the model made nearly
 [Natural Earth](https://www.naturalearthdata.com/) 5.1.2, 1:50m, which is public domain. `data/countries.json` is a cut-down copy made by `scripts/build-data.mjs` from `ne_50m_admin_0_countries.geojson` and `ne_50m_admin_0_map_units.geojson`. Natural Earth draws borders by who controls the land, so Crimea is part of Russia in this data.
 
 Populations come from the same files, and are mostly for 2019. Sizes are worked out from the outlines, so they can be a few per cent away from the official figures. Antarctica is counted without its floating ice shelves.
+
+## Licence
+
+MIT, see [LICENSE](LICENSE). The borders are from Natural Earth and the satellite maps are from NASA, as described above.
