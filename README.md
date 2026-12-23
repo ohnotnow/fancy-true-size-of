@@ -4,6 +4,10 @@ A globe where you can pick up a country and put it down somewhere else, with a f
 
 Countries come up like stubborn bits of turf, leaving a hole and some surprised worms, and land like a heavy gummy sweet on a waterbed. The ripple is scaled to their true size: Luxembourg goes "blip", Russia makes the whole planet wobble.
 
+![Finland dropping in on the Democratic Republic of the Congo, with a loaf of bread full of fish](screenshot.png)
+
+Have a go at https://ohnotnow.github.io/fancy-true-size-of/.
+
 ## Running it
 
 Needs Node with npm 11.10 or later, and Python 3 for the little web server.
@@ -15,7 +19,9 @@ npm install
 npm start
 ```
 
-Then open http://localhost:5173. `npm test` checks the map maths.
+Then open http://localhost:5173. `npm test` checks the map maths and the data.
+
+Every push to `master` is tested, built with `npm run build`, and published to GitHub Pages.
 
 ## How to use it
 

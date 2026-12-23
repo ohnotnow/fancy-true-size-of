@@ -5,3 +5,5 @@ node_modules/
 .ant/
 # Full-size pictures from scripts/draw.py
 drawings*/
+# The built site
+dist/

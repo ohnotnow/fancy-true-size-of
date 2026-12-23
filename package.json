@@ -4,6 +4,7 @@
   "type": "module",
   "scripts": {
     "start": "python3 scripts/serve.py",
+    "build": "node scripts/build.mjs",
     "test": "node --test"
   },
   "dependencies": {
