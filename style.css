@@ -196,7 +196,7 @@ body {
 #party.leaving { opacity: 0; }
 #party [hidden] { display: none; }
 #party .item { position: absolute; left: 0; top: 0; z-index: 1; }
-#party button {
+#party .food {
   position: absolute;
   left: -2.7rem;
   top: -2.7rem;
@@ -213,7 +213,7 @@ body {
   user-select: none;
   filter: drop-shadow(0 0.4rem 0.35rem rgb(0 0 0 / 0.6));
 }
-#party button:hover { filter: drop-shadow(0 0 0.8rem #ffd36e); }
+#party .food:hover { filter: drop-shadow(0 0 0.8rem #ffd36e); }
 #party .label {
   position: absolute;
   top: 2.5rem;
@@ -227,7 +227,7 @@ body {
 }
 #party .landed .label { scale: 1; }
 #party small { color: #ffd36e; font-size: 1.05rem; text-shadow: 0 0 0.25em #01020a, 0 0 0.25em #01020a; }
-#party a {
+#party .name {
   padding: 0.05rem 0.8rem 0.15rem;
   border-radius: 2rem;
   background: rgb(1 2 10 / 0.85);
@@ -289,6 +289,45 @@ body {
   box-shadow: 0 0 0 2px rgb(1 2 10 / 0.7);
 }
 
+/* The names of things look like links, and open a card. */
+.name { border: 0; padding: 0; background: none; color: inherit; font: inherit; text-decoration: underline; cursor: pointer; }
+
+#treat {
+  margin: auto;
+  padding: 0;
+  border: 0;
+  width: min(30rem, calc(100vw - 2rem));
+  max-height: calc(100dvh - 2rem);
+  background: #f7efd8;
+  color: #1d1204;
+  text-align: center;
+  text-wrap: balance;
+  box-shadow: 0 1.2rem 2.5rem rgb(0 0 0 / 0.55);
+}
+#treat::backdrop { background: rgb(1 2 10 / 0.6); }
+#treat > div { display: grid; justify-items: center; gap: 0.6rem; padding: 1.5rem 1.8rem 1.8rem; }
+#treat .picture { font-size: clamp(7rem, 30vmin, 12rem); line-height: 1.15; }
+#treat h2 { font-size: clamp(2rem, 5vw, 2.8rem); line-height: 1.1; color: #b0104c; overflow-wrap: anywhere; }
+#treat .what { font-size: 1.6rem; line-height: 1.25; }
+#treat .from { font-size: 1.3rem; font-style: italic; }
+#treat a { color: #07567f; text-shadow: none; }
+#treat a[hidden] { display: none; }
+#treat button {
+  margin-top: 0.6rem;
+  padding: 0.5rem 2rem;
+  border: 0;
+  border-radius: 2rem;
+  background: #1d1204;
+  color: #f7efd8;
+  font: inherit;
+  font-size: 1.4rem;
+  cursor: pointer;
+}
+#treat :focus-visible { outline-color: #b0104c; }
+@media (prefers-reduced-motion: no-preference) {
+  #treat[open] { animation: hop 0.32s cubic-bezier(0.3, 1.9, 0.5, 1) both; }
+}
+
 /* The running commentary. */
 #caption {
   position: absolute;
@@ -346,10 +385,10 @@ a { color: inherit; text-shadow: 0 0 0.3em #01020a, 0 0 0.6em #01020a; }
   #found { margin-top: 0.4rem; }
   #facts:has(#fact:not(:empty)) { margin: 0 -0.7rem; padding-left: 0.7rem; }
   #facts:has(#found[open]) { background: rgb(1 2 10 / 0.9); }
-  #party button { left: -2rem; top: -2rem; width: 4rem; height: 4rem; font-size: 3rem; line-height: 4rem; }
+  #party .food { left: -2rem; top: -2rem; width: 4rem; height: 4rem; font-size: 3rem; line-height: 4rem; }
   #party .label { top: 1.7rem; left: -5rem; width: 10rem; }
   #party small, #party p { display: none; }
-  #party a { font-size: 1.05rem; }
+  #party .name { font-size: 1.05rem; }
   #party q { font-size: 1.1rem; }
   #party > span { font-size: 3rem; }
   #caption { left: 50%; bottom: calc(min(100vw - 3rem, 34rem) * 0.86 - 1.9rem); max-width: calc(100vw - 2rem); padding: 0.3rem 1rem 0.4rem; font-size: 1.3rem; }

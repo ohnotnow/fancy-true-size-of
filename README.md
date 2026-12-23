@@ -57,7 +57,7 @@ One country doesn't land *on* another, it drops *in* on it. After the wobble, th
 
 Then there's a party. The visitor brings something, the host gets something out, and the neighbours lob theirs in through the window. If two of them have had the same idea ("Call that a doughnut? THIS is a doughnut!"), there's a food fight.
 
-Everything stays on the table afterwards. Tap the food to throw it yourself, or tap its name to look it up. Turn or zoom the globe and everyone goes home.
+Everything stays on the table afterwards. Tap the food to throw it yourself, or tap its name for a card about it. The card only links to Wikipedia when there's a real page. Turn or zoom the globe and everyone goes home.
 
 Three files decide what happens, and all of them are meant to be edited. `npm test` checks them.
 

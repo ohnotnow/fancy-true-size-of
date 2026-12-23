@@ -1,15 +1,18 @@
 // One country has dropped in on another. Food gets thrown. Everybody at the party is either the
 // visitor, the host, or a neighbour, and whatever happens is about what they brought.
 //
-// The food stays on the table afterwards: tap it to throw it, or tap its name to find out more.
+// The food stays on the table afterwards: tap it to throw it, or tap its name for a card about it.
 import * as THREE from 'three';
 import * as banter from './banter.js';
+import { say } from './facts.js';
 import { toVec } from './geo.js';
 
 const FLIGHT = 0.62; // seconds for food to get across the room
-const lookUp = (treat, country) => (treat.wikipedia
-  ? 'https://en.wikipedia.org/wiki/' + encodeURIComponent(treat.wikipedia.replaceAll(' ', '_'))
-  : 'https://en.wikipedia.org/w/index.php?search=' + encodeURIComponent(treat.treat + ' ' + country.name));
+
+// Where to read more, if there's a real page.
+export const readMore = ({ wikipedia }) => (wikipedia
+  ? 'https://en.wikipedia.org/wiki/' + encodeURIComponent(wikipedia.replaceAll(' ', '_')) : null);
+
 const shuffle = (list) => list.map((x) => [Math.random(), x]).sort((a, b) => a[0] - b[0]).map(([, x]) => x);
 const random = (from, to) => from + Math.random() * (to - from);
 const pick = (list) => list[Math.floor(Math.random() * list.length)];
@@ -18,14 +21,17 @@ const pick = (list) => list[Math.floor(Math.random() * list.length)];
 const SEATS = [[-1, -0.75], [1, -0.75], [-0.9, 0.7], [0.9, 0.7], [0, -1.35]];
 
 export class Party {
-  constructor({ treats, fights, truces, layer, caption, panel, canvas, camera, globe, calm, sounds, announce, onHit }) {
-    Object.assign(this, { fights, layer, caption, panel, canvas, camera, globe, calm, sounds, announce, onHit });
+  constructor({ treats, fights, truces, layer, caption, panel, card, canvas, camera, globe, calm, sounds, announce, onHit }) {
+    Object.assign(this, { fights, layer, caption, panel, card, canvas, camera, globe, calm, sounds, announce, onHit });
     this.byCountry = Map.groupBy(treats, (t) => t.country);
     this.truces = new Map(truces.map((t) => [[t.one, t.other].sort().join('|'), t.how]));
     this.seen = new Map();
     this.taught = 0; // how many times we've said that you can throw things
     this.scratch = new THREE.Vector3();
     this.facing = new THREE.Vector3();
+    // A tap anywhere off the card puts it away.
+    card.addEventListener('click', (e) => { if (e.target === card) card.close(); });
+    card.querySelector('button').addEventListener('click', () => card.close());
     this.reset();
   }
 
@@ -181,17 +187,34 @@ export class Party {
     this.panel.querySelector('summary').textContent = host ? 'Who brought what?' : 'What was in the picnic?';
     this.panel.querySelector('ul').replaceChildren(...everyone.map(({ country, treat }) => {
       const item = document.createElement('li');
-      item.append(treat.emoji + ' ', this.link(treat, country), ': ' + treat.what + ' (' + country.name + ')');
+      item.append(treat.emoji + ' ', this.nameOf(treat, country), ': ' + treat.what + ' (' + country.name + ')');
       return item;
     }));
     clearTimeout(this.telling);
     this.telling = setTimeout(() => this.announce(everyone.map(({ country, treat }) => country.name + ' brought ' + treat.treat + ', ' + treat.what).join('. ')), 800);
   }
 
-  link(treat, country) {
-    const a = document.createElement('a');
-    Object.assign(a, { href: lookUp(treat, country), target: '_blank', rel: 'noopener', textContent: treat.treat });
-    return a;
+  // Its name, which you can tap to find out about it.
+  nameOf(treat, country) {
+    const button = document.createElement('button');
+    Object.assign(button, { type: 'button', className: 'name', textContent: treat.treat });
+    button.addEventListener('click', () => this.show(treat, country));
+    return button;
+  }
+
+  show(treat, country) {
+    const { card } = this;
+    card.querySelector('.picture').textContent = treat.emoji;
+    card.querySelector('h2').textContent = treat.treat;
+    card.querySelector('.what').textContent = treat.what[0].toUpperCase() + treat.what.slice(1);
+    card.querySelector('.from').textContent = 'From ' + say(country);
+    const link = card.querySelector('a');
+    const more = readMore(treat);
+    link.hidden = !more;
+    if (more) link.href = more;
+    card.showModal();
+    this.sounds.wake();
+    this.sounds.chime(4);
   }
 
   // Everybody out. `gently` lets it fade rather than vanish.
@@ -256,6 +279,7 @@ export class Party {
     box.className = 'item';
     const food = document.createElement('button');
     food.type = 'button';
+    food.className = 'food';
     food.textContent = treat.emoji;
     food.setAttribute('aria-label', (treat.kind === 'food' ? 'Throw the ' : 'Twirl the ') + treat.treat);
     food.addEventListener('click', () => this.play(item));
@@ -265,7 +289,7 @@ export class Party {
     from.textContent = country.name;
     const what = document.createElement('p');
     what.textContent = treat.what;
-    label.append(from, this.link(treat, country), what);
+    label.append(from, this.nameOf(treat, country), what);
     box.append(food, label);
     const string = document.createElement('i');
     this.layer.append(string, box);
@@ -364,7 +388,7 @@ export class Party {
   }
 
   update(dt) {
-    if (!this.active) return;
+    if (!this.active || this.card.open) return; // hold the party while you read
     this.clock += dt;
     while (this.script.length && this.script[0].at <= this.clock) this.script.shift().act();
     if (!this.items.length) return;

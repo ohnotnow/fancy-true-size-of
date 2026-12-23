@@ -129,6 +129,7 @@ const party = new Party({
   layer: document.querySelector('#party'),
   caption: document.querySelector('#caption'),
   panel: document.querySelector('#found'),
+  card: document.querySelector('#treat'),
   sounds: sound,
   announce: (words) => { announcer.textContent = words; },
   onHit: (country, force) => { country.hit = 1.5; splat(country, force); },

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as banter from '../src/banter.js';
 import { parseCsv } from '../src/csv.js';
+import { readMore } from '../src/party.js';
 
 const read = (name) => readFileSync(new URL('../data/' + name, import.meta.url), 'utf8');
 const countries = JSON.parse(read('countries.json')).map((c) => c.name);
@@ -12,6 +13,15 @@ const truces = parseCsv(read('truces.csv'));
 
 test('reads quotes, commas and doubled quotes', () => {
   assert.deepEqual(parseCsv('a,b\n"one, two","say ""cheese"""\nx,\n'), [{ a: 'one, two', b: 'say "cheese"' }, { a: 'x', b: '' }]);
+});
+
+test('only offers Wikipedia when there is a page', () => {
+  assert.equal(readMore({ treat: 'Claclo', wikipedia: '' }), null);
+  assert.equal(readMore({ treat: 'Sheer yakh', wikipedia: 'Afghan cuisine' }), 'https://en.wikipedia.org/wiki/Afghan_cuisine');
+});
+
+test('every treat can say what it is', () => {
+  assert.deepEqual(treats.filter((t) => !t.what), []);
 });
 
 test('nobody is left out', () => {
