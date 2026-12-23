@@ -106,6 +106,11 @@ export const tack = ready(() => {
   tone({ type: 'triangle', from: 3100, to: 2900, seconds: 0.35, level: 0.12, delay: 0.21 });
 });
 
+// Something edible going past your ear.
+export const whoosh = ready(() => {
+  noise({ type: 'bandpass', from: 500, to: 1500 + Math.random() * 900, seconds: 0.22, shape: [[0.09, 0.22], [0.22, 0]], q: 1.6 });
+});
+
 export const splat = ready(() => {
   noise({ from: 1700 + Math.random() * 900, to: 160, seconds: 0.16, shape: [[0.006, 0.5], [0.16, 0]], q: 1.5 });
   tone({ from: 260 + Math.random() * 120, to: 80, seconds: 0.13, level: 0.3 });

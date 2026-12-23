@@ -1,12 +1,14 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { parseCsv } from '../src/treats.js';
+import * as banter from '../src/banter.js';
+import { parseCsv } from '../src/csv.js';
 
 const read = (name) => readFileSync(new URL('../data/' + name, import.meta.url), 'utf8');
 const countries = JSON.parse(read('countries.json')).map((c) => c.name);
 const treats = parseCsv(read('treats.csv'));
 const fights = parseCsv(read('fights.csv'));
+const truces = parseCsv(read('truces.csv'));
 
 test('reads quotes, commas and doubled quotes', () => {
   assert.deepEqual(parseCsv('a,b\n"one, two","say ""cheese"""\nx,\n'), [{ a: 'one, two', b: 'say "cheese"' }, { a: 'x', b: '' }]);
@@ -36,4 +38,28 @@ test('food fights are between at least two real countries', () => {
     assert.ok(names.length > 1 && caption, treat);
     assert.deepEqual(names.filter((n) => !countries.includes(n)), [], treat);
   }
+});
+
+test('everyone in a famous food fight has something of theirs to throw', () => {
+  for (const { treat, countries: sides } of fights) {
+    const empty = sides.split(';').filter((n) => !treats.some((t) => t.country === n && t.mood === 'fight' && t.kind === 'food'));
+    assert.deepEqual(empty, [], treat);
+  }
+});
+
+test('truces are between real countries, listed once, and nobody in one has a food fight', () => {
+  const key = (a, b) => [a, b].sort().join('|');
+  const pairs = truces.map((t) => key(t.one, t.other));
+  assert.deepEqual(truces.filter((t) => !countries.includes(t.one) || !countries.includes(t.other) || !['quiet', 'share'].includes(t.how)), []);
+  assert.deepEqual(pairs.filter((p, i) => pairs.indexOf(p) !== i), []);
+  for (const { treat, countries: sides } of fights) {
+    const names = sides.split(';');
+    for (const a of names) for (const b of names) assert.ok(!pairs.includes(key(a, b)), treat + ': ' + a + ' and ' + b);
+  }
+});
+
+test('knows a doughnut when it sees one', () => {
+  assert.equal(banter.kindOf({ emoji: '🍩' }), 'a doughnut');
+  assert.equal(banter.kindOf({ emoji: '🌶️' }), 'spicy');
+  assert.equal(banter.kindOf({ emoji: '🐧' }), null);
 });

@@ -15,7 +15,7 @@ const NEEDS_THE = /^(United |Isle |Central African|Federated|Caribbean )|(Island
 const PLURAL = /(Islands|Territories|Lands)$/;
 
 // The name as you'd say it in the middle of a sentence, or at the start of one.
-export const say = ({ name }) => (NEEDS_THE.test(name) ? 'the ' + name : name.replace(/^The /, 'the '));
+export const say = ({ name }) => (NEEDS_THE.test(name) && !/^(South Georgia|Heard Island)/.test(name) ? 'the ' + name : name.replace(/^The /, 'the '));
 export const Say = (country) => say(country).replace(/^the /, 'The ');
 
 function size(r, one, other) {
@@ -49,6 +49,14 @@ export function compare(one, other) {
   return start + (surprise ? ', but ' : ', and ') + has + people(q, surprise ? 'only ' : '') + (surprise ? '!' : '.');
 }
 
+// For two countries with a real war or occupation between them: how big they are, and no more.
+export function plainly(one, other) {
+  const [big, small] = one.area > other.area ? [one, other] : [other, one];
+  const r = big.area / small.area;
+  if (r < 1.08) return Say(one) + ' and ' + say(other) + ' are about the same size.';
+  return Say(big) + ' ' + (PLURAL.test(big.name) ? 'are' : 'is') + (r < 1.25 ? ' a bit bigger than ' : ' ' + count(r) + ' times the size of ') + say(small) + '.';
+}
+
 export function splash(country, stretch) {
   if (stretch === Infinity) return 'Splash! ' + Say(country) + ' gets so stretched on flat maps that they often just chop the bottom off.';
   if (stretch < 1.15) return 'Splash! ' + Say(country) + ' ' + (PLURAL.test(country.name) ? 'are' : 'is') + ' one of the few places flat maps get about right.';
@@ -58,7 +66,8 @@ export function splash(country, stretch) {
 const is = (country, one, many) => (PLURAL.test(country.name) ? many : one);
 
 // What just happened, in a few words.
-export function title(guest, { host, hole, home }) {
+export function title(guest, { host, hole, home, quiet }) {
+  if (quiet) return Say(guest) + ' next to ' + say(host) + ', to scale';
   if (host) return Say(guest) + is(guest, ' drops', ' drop') + ' in on ' + say(host);
   if (home) return Say(guest) + is(guest, ' comes', ' come') + ' home';
   if (hole) return Say(guest) + is(guest, ' finds', ' find') + ' a hole to sit in';

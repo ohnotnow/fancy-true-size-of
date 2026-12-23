@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { compare, splash, title } from '../src/facts.js';
+import { compare, plainly, splash, title } from '../src/facts.js';
 
 const place = (name, area, people) => ({ name, area, people });
 const uk = place('United Kingdom', 244, 66.8e6);
@@ -30,4 +30,11 @@ test('says what kind of visit it is', () => {
   assert.equal(title(uk, { hole: uk, home: true }), 'The United Kingdom comes home');
   assert.equal(title(uk, { hole: australia }), 'The United Kingdom finds a hole to sit in');
   assert.equal(title(falklands, {}), 'The Falkland Islands go for a paddle');
+});
+
+test('says nothing but the size when two countries are at war', () => {
+  assert.equal(plainly(uk, australia), 'Australia is 32 times the size of the United Kingdom.');
+  assert.equal(plainly(australia, uk), 'Australia is 32 times the size of the United Kingdom.');
+  assert.equal(plainly(place('Here', 100), place('There', 99)), 'Here and There are about the same size.');
+  assert.equal(title(uk, { host: australia, quiet: true }), 'The United Kingdom next to Australia, to scale');
 });

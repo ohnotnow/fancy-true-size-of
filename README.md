@@ -33,7 +33,9 @@ If your system asks for reduced motion, the shaking, rippling, flying turf and w
 - `src/mesh.js`: turns outlines into slabs of ground
 - `src/minimap.js`: the flat map and its jelly
 - `src/visit.js`: what happens after a landing, and when: the swoop, the brass tack, the party
-- `src/treats.js`: who brings what to the party, and the food fights
+- `src/party.js`: who comes, what they bring, and everything that gets thrown
+- `src/banter.js`: the words
+- `src/csv.js`: reads the data files
 - `src/facts.js`: the one-line comparisons you get when a country lands
 - `src/sound.js`: the noises, all generated in the browser
 - `src/geo.js`: the map maths
@@ -48,11 +50,15 @@ The satellite, city lights and height maps in `textures/` are NASA Earth Observa
 
 The clouds are made up by a shader when the page loads.
 
-## Treats and food fights
+## Dropping in
 
-One country doesn't land *on* another, it drops *in* on it. After the wobble, the camera swoops in and a brass tack pins up the key fact. Then the party starts: the visitor brings something, the host puts something out, a neighbour or two pop round with theirs, and now and then a food fight breaks out. Tap, scroll or press a key to hurry it along.
+One country doesn't land *on* another, it drops *in* on it. After the wobble, the camera swoops in and a brass tack pins up the key fact for a few seconds. Then there's a party. The visitor brings something, the host gets something out, and the neighbours lob theirs in through the window. If two of them have had the same idea ("Call that a doughnut? THIS is a doughnut!"), there's a food fight.
 
-We're after what you'd buy from a hatch on the way home, not the postcard rack. `data/treats.csv` is the whole list, one per line, and it's meant to be edited: open it in a spreadsheet, or a text editor. Corrections from people who live there beat anything we found on the web.
+Everything stays on the table afterwards. Tap the food to throw it yourself, or tap its name to look it up. Turn or zoom the globe and everyone goes home.
+
+Three files decide what happens, and all of them are meant to be edited. `npm test` checks them.
+
+**`data/treats.csv`** is what each country might bring. We're after what you'd buy from a hatch on the way home, not the postcard rack. Corrections from people who live there beat anything we found on the web.
 
 - `country` has to match a name in `data/countries.json`. Every country needs at least one treat, and `npm test` checks.
 - `what` explains it to a seven-year-old, and `wikipedia` is the title of an English Wikipedia page, if there is one.
@@ -60,7 +66,9 @@ We're after what you'd buy from a hatch on the way home, not the postcard rack. 
 - `place` is an optional latitude and longitude, for things that belong to one part of a country.
 - `source` and `note` say where it came from, and what still needs checking. `shared` and the places are mostly unchecked.
 
-`data/fights.csv` lists the food fights. The rule: if both sides would laugh, they throw it. If not, they share it.
+**`data/fights.csv`** lists the famous rivalries, like pavlova. Each country in one needs a treat with `fight` in its `mood` column. All the other food fights come from two countries at the same party bringing the same kind of thing.
+
+**`data/truces.csv`** is who we don't joke about. The rule is that both sides would have to laugh. `share` means they can come to the same party, but neither throws anything at the other. `quiet` is for a real war or occupation: you see how big the two countries are, and nothing else happens.
 
 ## Where the borders come from
 

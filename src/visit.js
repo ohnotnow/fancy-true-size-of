@@ -22,7 +22,7 @@ export class Visit {
     this.distance = 1;
   }
 
-  start({ guest, host, title, fact }) {
+  start({ guest, host, title, fact, quiet }) {
     this.clear();
     this.back = 0;
     const size = (c) => Math.sqrt(c.area / Math.PI);
@@ -34,7 +34,7 @@ export class Visit {
     const swoop = this.calm() ? 0.5 : 0.8 + 0.5 * guest.power;
     const tack = swoop + (this.calm() ? 0 : SWOOP);
     const words = (title + ' ' + fact).split(' ').length;
-    this.now = { guest, host, title, fact, t: 0, swoop, tack, leave: tack + 2 + 0.27 * words, pinned: false, left: false, partied: false };
+    this.now = { guest, host, title, fact, quiet, t: 0, swoop, tack, leave: tack + 1.1 + 0.135 * words, pinned: false, left: false, partied: false };
   }
 
   // Is the fact up, or about to be? Then nothing else should be grabbing attention.
@@ -73,7 +73,7 @@ export class Visit {
       this.box.classList.add('leaving');
       this.tidying = setTimeout(() => { this.box.hidden = true; }, 600);
     }
-    if (!now.partied && now.t >= now.leave + (this.calm() ? 0.3 : SWOOP)) {
+    if (!now.partied && now.t >= now.leave + (this.calm() ? 0.2 : 0.4 * SWOOP)) {
       now.partied = true;
       this.onParty(now);
     }

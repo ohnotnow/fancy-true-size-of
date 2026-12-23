@@ -4,13 +4,14 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { Effects, makeWorms } from './effects.js';
+import { parseCsv } from './csv.js';
 import * as facts from './facts.js';
 import { covers, mapStretch, prepareRing, RAD } from './geo.js';
 import { buildCountry, buildRibbon } from './mesh.js';
 import { MiniMap } from './minimap.js';
+import { Party } from './party.js';
 import * as shaders from './shaders.js';
 import * as sound from './sound.js';
-import { parseCsv, Treats } from './treats.js';
 import { Visit } from './visit.js';
 
 const MAP_COLOURS = ['#e8998d', '#f2d388', '#a9c99a', '#e6b17e', '#c5a3c9', '#f0e2b6', '#8fc1b5'];
@@ -47,9 +48,10 @@ async function loadMap(file, colorSpace) {
 }
 const sharp = !isPhone && renderer.capabilities.maxTextureSize >= 8192;
 const readCsv = async (path) => parseCsv(await (await fetch(path)).text());
-const [treatList, fightList, response, day, night, height] = await Promise.all([
+const [treats, fights, truces, response, day, night, height] = await Promise.all([
   readCsv('data/treats.csv'),
   readCsv('data/fights.csv'),
+  readCsv('data/truces.csv'),
   fetch('data/countries.json'),
   loadMap(sharp ? 'day-8k.jpg' : 'day-4k.jpg', THREE.SRGBColorSpace),
   loadMap('night.jpg', THREE.SRGBColorSpace),
@@ -121,16 +123,14 @@ const countries = (await response.json()).map(({ name, colour, people, polygons 
 });
 const miniMap = new MiniMap(mapButton.querySelector('canvas'), countries, { calm });
 const effects = new Effects(globe, { calm });
-const treatPanel = document.querySelector('#found');
-treatPanel.open = innerWidth > innerHeight; // there's no room for the list on a phone until you ask for it
-const treats = new Treats({
-  treats: treatList, fights: fightList, countries, canvas, camera, globe, calm,
-  layer: document.querySelector('#treats'),
-  panel: treatPanel,
-  chime: sound.chime,
-  splat: sound.splat,
+const party = new Party({
+  treats, fights, truces, canvas, camera, globe, calm,
+  layer: document.querySelector('#party'),
+  caption: document.querySelector('#caption'),
+  panel: document.querySelector('#found'),
+  sounds: sound,
   announce: (words) => { announcer.textContent = words; },
-  onHit: (country) => { country.hit = 1.5; splat(country, 0.35); },
+  onHit: (country, force) => { country.hit = 1.5; splat(country, force); },
 });
 
 // The glowing outline: made the first time a country needs one.
@@ -392,7 +392,7 @@ function tearOut(country) {
   landing.geometry = country.glow.geometry;
   shadow.visible = true;
   factLabel.textContent = '';
-  treats.clear();
+  party.clear();
   visit.clear();
   aimedFrom = '';
   effects.tear(country, country.power);
@@ -476,7 +476,10 @@ const visit = new Visit({
     if (!calm()) setTimeout(() => { shake = 0.5; }, 220);
   },
   onDone: ({ fact }) => { factLabel.textContent = fact; },
-  onParty: ({ guest, host }) => treats.launch({ guest, host, neighbours: host ? neighboursOf(host, guest) : [] }),
+  onParty: ({ guest, host, quiet }) => {
+    if (quiet) visit.goHome();
+    else party.start({ guest, host, neighbours: host ? neighboursOf(host, guest) : [] });
+  },
 });
 
 // Light up whatever we're hanging over, and put its name next to the shadow.
@@ -556,11 +559,14 @@ function land() {
   }
   sound.land(power, wet);
   miniMap.plop(power);
+  // Some of them are at war for real. Show how big they are, and leave it at that.
+  const quiet = Boolean(found.country) && party.between(country, found.country) === 'quiet';
   const story = {
     guest: country,
     host: found.country,
-    title: facts.title(country, { host: found.country, hole: found.hole, home: isHome(country, found.hole) }),
-    fact: factAbout(country, found).replace(/^Splash! /, ''),
+    quiet,
+    title: facts.title(country, { host: found.country, hole: found.hole, home: isHome(country, found.hole), quiet }),
+    fact: quiet ? facts.plainly(country, found.country) : factAbout(country, found).replace(/^Splash! /, ''),
   };
   announcer.textContent = story.title + '. ' + story.fact;
   visit.start(story);
@@ -740,7 +746,7 @@ function updateVisit(dt) {
   const before = visit.close;
   visit.update(dt);
   if (!before && visit.close) sound.swoop(1);
-  if (visit.now?.partied && !treats.busy) visit.goHome();
+  if (visit.now?.over && party.active) party.clear(true); // time to go home
   const { guest, host } = visit.quiet ? visit.now : {};
   for (const c of outlined) if (c !== guest && c !== host && c !== hovered && c !== ripping && c !== held) setGlow(c, WHITE_GLOW, 0);
   if (guest) setGlow(guest, HELD_GLOW, 1.1);
@@ -871,10 +877,9 @@ renderer.setAnimationLoop((now) => {
   moveCountries(dt);
   moveWorms(dt);
   effects.update(dt);
-  treats.update(dt);
   updateVisit(dt);
   // The big name keeps quiet until everyone has gone home.
-  const partying = visit.now && (!visit.now.partied || treats.busy);
+  const partying = visit.now && (!visit.now.partied || party.busy);
   const name = (ripping ?? held ?? falling ?? (partying ? null : hovered))?.name ?? '';
   if (nameLabel.textContent !== name) nameLabel.textContent = name;
 
@@ -891,9 +896,10 @@ renderer.setAnimationLoop((now) => {
     camera.updateMatrixWorld();
   }
   shake *= Math.exp(-6 * real);
+  party.update(real);
   miniMap.update(real);
   composer.render(real);
 });
 
 // Handy for poking at things from the browser console.
-globalThis.app = { visit, neighboursOf, treats, countries, view, miniMap, renderer, effects, shared, pickUp, letGo, countryAt, below: () => below, holding: () => held?.name ?? null, sharpness: () => sharpness };
+globalThis.app = { visit, neighboursOf, party, countries, view, miniMap, renderer, effects, shared, pickUp, letGo, countryAt, below: () => below, holding: () => held?.name ?? null, sharpness: () => sharpness };
