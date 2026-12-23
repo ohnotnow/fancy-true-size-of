@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import * as banter from '../src/banter.js';
 import { parseCsv } from '../src/csv.js';
 import { readMore } from '../src/party.js';
@@ -10,6 +10,7 @@ const countries = JSON.parse(read('countries.json')).map((c) => c.name);
 const treats = parseCsv(read('treats.csv'));
 const fights = parseCsv(read('fights.csv'));
 const truces = parseCsv(read('truces.csv'));
+const looks = parseCsv(read('looks.csv'));
 
 test('reads quotes, commas and doubled quotes', () => {
   assert.deepEqual(parseCsv('a,b\n"one, two","say ""cheese"""\nx,\n'), [{ a: 'one, two', b: 'say "cheese"' }, { a: 'x', b: '' }]);
@@ -18,6 +19,15 @@ test('reads quotes, commas and doubled quotes', () => {
 test('only offers Wikipedia when there is a page', () => {
   assert.equal(readMore({ treat: 'Claclo', wikipedia: '' }), null);
   assert.equal(readMore({ treat: 'Sheer yakh', wikipedia: 'Afghan cuisine' }), 'https://en.wikipedia.org/wiki/Afghan_cuisine');
+});
+
+test('we know what every treat looks like, and each one has its own picture', () => {
+  const name = ({ country, treat }) => country + ': ' + treat;
+  assert.deepEqual(looks.map(name).sort(), treats.map(name).sort());
+  assert.deepEqual(looks.filter((l) => !l.look), []);
+  assert.equal(new Set(looks.map((l) => l.picture)).size, looks.length);
+  assert.deepEqual(looks.filter((l) => !/^[a-z0-9-]+$/.test(l.picture)), []);
+  assert.deepEqual(looks.filter((l) => !existsSync(new URL('../pictures/' + l.picture + '.webp', import.meta.url))), []);
 });
 
 test('every treat can say what it is', () => {

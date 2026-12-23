@@ -11,6 +11,18 @@ import { Thief } from './thief.js';
 
 const FLIGHT = 0.62; // seconds for food to get across the room
 
+// Its picture, or its emoji if there isn't one. As big as the letters round it, like an emoji.
+export function pictureOf(treat) {
+  if (!treat.picture) return treat.emoji;
+  const img = new Image();
+  img.alt = '';
+  img.draggable = false;
+  img.className = 'treat';
+  img.addEventListener('error', () => img.replaceWith(treat.emoji), { once: true });
+  img.src = 'pictures/' + treat.picture + '.webp';
+  return img;
+}
+
 // Where to read more, if there's a real page.
 export const readMore = ({ wikipedia }) => (wikipedia
   ? 'https://en.wikipedia.org/wiki/' + encodeURIComponent(wikipedia.replaceAll(' ', '_')) : null);
@@ -195,7 +207,7 @@ export class Party {
     this.panel.querySelector('summary').textContent = host ? 'Who brought what?' : 'What was in the picnic?';
     this.panel.querySelector('ul').replaceChildren(...everyone.map(({ country, treat }) => {
       const item = document.createElement('li');
-      item.append(treat.emoji + ' ', this.nameOf(treat, country), ': ' + treat.what + ' (' + country.name + ')');
+      item.append(pictureOf(treat), ' ', this.nameOf(treat, country), ': ' + treat.what + ' (' + country.name + ')');
       return item;
     }));
     clearTimeout(this.telling);
@@ -212,7 +224,7 @@ export class Party {
 
   show(treat, country) {
     const { card } = this;
-    card.querySelector('.picture').textContent = treat.emoji;
+    card.querySelector('.picture').replaceChildren(pictureOf(treat));
     card.querySelector('h2').textContent = treat.treat;
     card.querySelector('.what').textContent = treat.what[0].toUpperCase() + treat.what.slice(1);
     card.querySelector('.from').textContent = 'From ' + say(country);
@@ -288,7 +300,7 @@ export class Party {
     const food = document.createElement('button');
     food.type = 'button';
     food.className = 'food';
-    food.textContent = treat.emoji;
+    food.append(pictureOf(treat));
     food.setAttribute('aria-label', (treat.kind === 'food' ? 'Throw the ' : 'Twirl the ') + treat.treat);
     food.addEventListener('click', () => this.play(item));
     const label = document.createElement('div');
@@ -349,7 +361,7 @@ export class Party {
 
   projectile(item) {
     const box = document.createElement('span');
-    box.textContent = item.treat.emoji;
+    box.append(pictureOf(item.treat));
     this.layer.append(box);
     item.squashing = -7;
     item.vy += 60;
@@ -389,7 +401,7 @@ export class Party {
     item.food.style.mask = BITES.slice(0, item.bites).map(([x, y, r]) => 'radial-gradient(circle at ' + x + '% ' + y + '%, transparent ' + r + '%, #000 ' + (r + 1) + '%)').join(',');
     item.food.style.maskComposite = 'intersect';
     item.squashing += 5;
-    this.crumbs(item.at, item.treat.emoji, 3);
+    this.crumbs(item.at, item.treat, 3);
     this.sounds.munch();
   }
 
@@ -398,7 +410,7 @@ export class Party {
     const { clientWidth: w } = this.canvas;
     this.sounds.wriggle();
     this.thief = new Thief({
-      layer: this.layer, item, way: item.at[0] < w / 2 ? -1 : 1, size: this.wide ? 1 : 0.7,
+      layer: this.layer, item, loot: pictureOf(item.treat), way: item.at[0] < w / 2 ? -1 : 1, size: this.wide ? 1 : 0.7,
       onGrab: () => { item.gone = true; this.sounds.gulp(); this.say(item, banter.retort()); },
     });
   }
@@ -411,11 +423,11 @@ export class Party {
     this.sounds.chime(3);
   }
 
-  crumbs(at, emoji, count) {
+  crumbs(at, treat, count) {
     for (let i = 0; i < count && this.bits.length < 60; i++) {
       const box = document.createElement('span');
       box.className = 'crumb';
-      box.textContent = emoji;
+      box.append(pictureOf(treat));
       this.layer.append(box);
       const angle = Math.random() * Math.PI * 2;
       this.bits.push({ box, x: at[0], y: at[1], vx: Math.cos(angle) * random(80, 330), vy: Math.sin(angle) * random(80, 260) - 170, age: 0, spin: random(-9, 9) });
@@ -525,7 +537,7 @@ export class Party {
     const far = Math.hypot(tx - fx, ty - fy) || 1;
     this.knock(t.to, ((tx - fx) / far) * 330, ((ty - fy) / far) * 200 - 60);
     t.to.squashing += 10;
-    this.crumbs(t.to.at, t.from.treat.emoji, 5);
+    this.crumbs(t.to.at, t.from.treat, 5);
     this.sounds.splat();
     this.onHit(t.to.country, 0.3);
     if (!t.hush && (Math.random() < 0.4 || t.answer)) this.say(t.to, banter.retort());
@@ -541,7 +553,7 @@ export class Party {
       t.box.className = 'glass';
       this.sounds.splat();
       this.sounds.splat();
-      this.crumbs([x, y], t.from.treat.emoji, 9);
+      this.crumbs([x, y], t.from.treat, 9);
     }
     const s = t.age - t.time;
     if (s > 2) { t.box.remove(); return false; }

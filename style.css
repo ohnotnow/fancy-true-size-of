@@ -291,6 +291,10 @@ body {
   box-shadow: 0 0 0 2px rgb(1 2 10 / 0.7);
 }
 
+/* Pictures of treats go wherever an emoji would, and are a bit bigger than one. */
+.treat { display: inline-block; width: 1.35em; height: 1.35em; vertical-align: middle; pointer-events: none; }
+#party .treat { display: block; margin: auto; }
+
 /* The names of things look like links, and open a card. */
 .name { border: 0; padding: 0; background: none; color: inherit; font: inherit; text-decoration: underline; cursor: pointer; }
 
@@ -308,7 +312,7 @@ body {
 }
 #treat::backdrop { background: rgb(1 2 10 / 0.6); }
 #treat > div { display: grid; justify-items: center; gap: 0.6rem; padding: 1.5rem 1.8rem 1.8rem; }
-#treat .picture { font-size: clamp(7rem, 30vmin, 12rem); line-height: 1.15; }
+#treat .picture { font-size: clamp(7rem, 30vmin, 12rem); line-height: 1; }
 #treat h2 { font-size: clamp(2rem, 5vw, 2.8rem); line-height: 1.1; color: #b0104c; overflow-wrap: anywhere; }
 #treat .what { font-size: 1.6rem; line-height: 1.25; }
 #treat .from { font-size: 1.3rem; font-style: italic; }

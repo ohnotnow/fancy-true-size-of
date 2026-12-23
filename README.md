@@ -39,6 +39,7 @@ If your system asks for reduced motion, the shaking, rippling, flying turf and w
 - `src/thief.js`: the worm
 - `src/banter.js`: the words
 - `src/csv.js`: reads the data files
+- `scripts/draw.py` and `scripts/cut-out.py`: make the pictures of the treats
 - `src/facts.js`: the one-line comparisons you get when a country lands
 - `src/sound.js`: the noises, all generated in the browser
 - `src/geo.js`: the map maths
@@ -61,7 +62,7 @@ Then there's a party. The visitor brings something, the host gets something out,
 
 Everything stays on the table afterwards. Tap the food to throw it yourself, or tap its name for a card about it. The card only links to Wikipedia when there's a real page. Turn or zoom the globe and everyone goes home.
 
-Three files decide what happens, and all of them are meant to be edited. `npm test` checks them.
+Four files decide what happens, and all of them are meant to be edited. `npm test` checks them.
 
 **`data/treats.csv`** is what each country might bring. We're after what you'd buy from a hatch on the way home, not the postcard rack. Corrections from people who live there beat anything we found on the web.
 
@@ -71,9 +72,28 @@ Three files decide what happens, and all of them are meant to be edited. `npm te
 - `place` is an optional latitude and longitude, for things that belong to one part of a country.
 - `source` and `note` say where it came from, and what still needs checking. `shared` and the places are mostly unchecked.
 
+**`data/looks.csv`** says what each treat looks like, for drawing its picture. See below.
+
 **`data/fights.csv`** lists the famous rivalries, like pavlova. Each country in one needs a treat with `fight` in its `mood` column. All the other food fights come from two countries at the same party bringing the same kind of thing.
 
 **`data/truces.csv`** is who we don't joke about. The rule is that both sides would have to laugh. `share` means they can come to the same party, but neither throws anything at the other. `quiet` is for a real war or occupation: you see how big the two countries are, and nothing else happens.
+
+## The pictures of the treats
+
+They were drawn by an image model (FLUX.2 klein 4B, which is Apache 2.0) from the descriptions in `data/looks.csv`. They're cartoons, not evidence: most of the descriptions are from general knowledge, and the ones with `yes` in the `guess` column are barely that. If you know better, fix the description and draw it again.
+
+You need a Mac with Apple silicon, [uv](https://docs.astral.sh/uv/) and about 8 GB of free memory:
+
+```
+uv run scripts/draw.py --only Claclo --again
+uv run scripts/cut-out.py
+```
+
+The first one draws into `drawings/`, which isn't in git, and the second cuts out the backgrounds and saves them small in `pictures/`. Leave out `--only` to draw everything that's missing, which takes about an hour and a quarter for the lot on an M6. If you don't like what you get, try another `--seed`.
+
+The descriptions don't mention a style, so you can have your own: `--style "Neon cyberpunk poster of {look}. Plain pure white background."`. Any other image generator will do too. Save each picture as `drawings/<picture>.png`, using the name in `looks.csv`, then run `cut-out.py`. If a picture is missing, the page uses the emoji.
+
+Say what people look like when it matters. Left to itself, the model made nearly everybody white, including Burundi's royal drummers.
 
 ## Where the borders come from
 

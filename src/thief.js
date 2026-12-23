@@ -9,8 +9,8 @@ const ease = (t) => 1 - (1 - t) ** 3;
 const clamp = (n) => Math.max(0, Math.min(1, n));
 
 export class Thief {
-  // `size` is 1 on a big screen. `onGrab` is for when it gets hold of the food.
-  constructor({ layer, item, way, size, onGrab }) {
+  // `size` is 1 on a big screen. `loot` is a picture of the food, and `onGrab` is for when it gets hold of the food.
+  constructor({ layer, item, loot, way, size, onGrab }) {
     Object.assign(this, { item, way, size, onGrab, age: 0, trail: null });
     this.box = document.createElementNS(SVG, 'svg');
     const part = (kind, looks) => {
@@ -32,7 +32,7 @@ export class Thief {
       pupil: part('circle', { r: 4.2 * size, fill: '#1d1204' }),
     }));
     this.loot = document.createElement('span');
-    this.loot.textContent = item.treat.emoji;
+    this.loot.append(loot);
     this.loot.hidden = true;
     layer.append(this.box, this.loot);
     this.from = [item.at[0] - way * 95 * size, item.at[1] + 30 * size];
@@ -111,6 +111,6 @@ export class Thief {
       pupil.setAttribute('cx', ex + ((tx - x) / far) * look);
       pupil.setAttribute('cy', ey + ((ty - y) / far) * look);
     }
-    this.loot.style.transform = 'translate(' + (x + this.way * 34 * size).toFixed(1) + 'px,' + (y + 4 * size).toFixed(1) + 'px) translate(-50%,-50%) rotate(' + (0.25 * Math.sin(this.age * 22)).toFixed(3) + 'rad)';
+    this.loot.style.transform = 'translate(' + (x + this.way * 52 * size).toFixed(1) + 'px,' + (y + 4 * size).toFixed(1) + 'px) translate(-50%,-50%) rotate(' + (0.25 * Math.sin(this.age * 22)).toFixed(3) + 'rad)';
   }
 }

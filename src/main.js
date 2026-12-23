@@ -49,8 +49,9 @@ async function loadMap(file, colorSpace) {
 }
 const sharp = !isPhone && renderer.capabilities.maxTextureSize >= 8192;
 const readCsv = async (path) => parseCsv(await (await fetch(path)).text());
-const [treats, fights, truces, response, day, night, height] = await Promise.all([
+const [treats, looks, fights, truces, response, day, night, height] = await Promise.all([
   readCsv('data/treats.csv'),
+  readCsv('data/looks.csv'),
   readCsv('data/fights.csv'),
   readCsv('data/truces.csv'),
   fetch('data/countries.json'),
@@ -58,6 +59,8 @@ const [treats, fights, truces, response, day, night, height] = await Promise.all
   loadMap('night.jpg', THREE.SRGBColorSpace),
   loadMap('height.jpg', THREE.NoColorSpace),
 ]);
+const pictures = new Map(looks.map((l) => [l.country + '|' + l.treat, l.picture]));
+for (const t of treats) t.picture = pictures.get(t.country + '|' + t.treat);
 if (!response.ok) throw new Error('Could not load the countries: ' + response.status);
 shared.uDay.value = day;
 shared.uNight.value = night;
