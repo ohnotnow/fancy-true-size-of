@@ -62,6 +62,25 @@ export const draw = () => [pick('draw', [
   'Right. Who is clearing this up?',
   'And that is why we can never have nice things.',
 ])];
+export const again = () => [pick('again', ['Hang on. ROUND TWO!', 'It was NOT a draw!', 'One more! ONE MORE!'])];
+
+// Only one throw, and nobody joined in.
+export const sorry = () => pick('sorry', ['...Sorry. It slipped.', '...Just me, then?', '...I thought we were all doing it.', '...That was meant to be a present.']);
+
+// Somebody ate the ammunition.
+export const nibbles = (who, treat) => line(pick('nibbles', [
+  Say(who) + ' went to throw the *. But it smelled so good...',
+  Say(who) + ' picked up the *, took aim, and had a tiny bite.',
+]), treat);
+export const burp = () => pick('burp', ['BURP!', 'What?', 'Worth it.', 'Pardon me.']);
+export const scoffed = () => [pick('scoffed', ['You can\'t have a food fight with no food.', 'And that was the end of the ammunition.', 'Every last crumb.'])];
+export const another = () => [pick('another', ['Luckily, there was another one.', 'It\'s all right. There\'s always a spare.', 'Good job somebody made two.'])];
+
+export const ambushed = (who) => [pick('ambushed', [Say(who) + ' had been saving that one.', 'Sorry! ' + Say(who) + ' could not resist.'])];
+
+export const wriggling = () => [pick('wriggling', ['Hang on. Who invited the worm?', 'Psst. Something is wriggling.', 'Don\'t look now...'])];
+export const stolen = (treat) => line(pick('stolen', ['STOP THAT WORM! It\'s got the *!', 'And off went the *.', 'Worms love the *. Who knew?']), treat);
+
 export const shared = () => [pick('shared', ['And everybody had some of everything.', 'There was plenty for everyone.', 'Then somebody asked for the recipe.'])];
 export const alone = (guest) => [pick('alone', ['Nobody to share it with. More for ' + Say(guest).replace(/^The /, 'the ') + '!', 'A lovely spot for a picnic. A bit damp.'])];
 export const hint = () => ['Tap the food and throw it yourself!'];

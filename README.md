@@ -35,6 +35,8 @@ If your system asks for reduced motion, the shaking, rippling, flying turf and w
 - `src/visit.js`: what happens after a landing, and when: the swoop, the balloon, the brass tack, the party
 - `src/balloon.js`: the flat map's version of a country, which floats off the map and gets popped
 - `src/party.js`: who comes, what they bring, and everything that gets thrown
+- `src/scenes.js`: what happens once the food is on the table. To see one on purpose, type `app.party.next = 'thief'` in the browser console before you drop something
+- `src/thief.js`: the worm
 - `src/banter.js`: the words
 - `src/csv.js`: reads the data files
 - `src/facts.js`: the one-line comparisons you get when a country lands
@@ -55,7 +57,7 @@ The clouds are made up by a shader when the page loads.
 
 One country doesn't land *on* another, it drops *in* on it. After the wobble, the camera swoops in while a second copy of the visitor peels off the flat map, at the size the flat map claims it is next to the host, and hangs there like a balloon. After a couple of seconds, or as soon as you tap, a brass tack goes in and it sags, with a sad trombone, until it's exactly the shape and size of the real one. Then you get the truth. A country the flat map shrinks puffs up to its real size instead. Tap again to skip to the end. If the flat map is within about 25% of the truth, there's no balloon and the card says so. Antarctica doesn't get one either, because on a Mercator map it goes on for ever.
 
-Then there's a party. The visitor brings something, the host gets something out, and the neighbours lob theirs in through the window. If two of them have had the same idea ("Call that a doughnut? THIS is a doughnut!"), there's a food fight.
+Then there's a party. The visitor brings something, the host gets something out, and the neighbours lob theirs in through the window. Then something happens, and never the same thing twice running. About one party in three is a food fight, usually because two of them have had the same idea ("Call that a doughnut? THIS is a doughnut!"). Otherwise somebody throws one thing and wishes they hadn't, or eats the ammunition, or lies in wait, or a worm pinches the food, or they all just swap and say yum. The famous rivals always fight.
 
 Everything stays on the table afterwards. Tap the food to throw it yourself, or tap its name for a card about it. The card only links to Wikipedia when there's a real page. Turn or zoom the globe and everyone goes home.
 

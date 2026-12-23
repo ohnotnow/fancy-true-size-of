@@ -6,6 +6,8 @@ import * as THREE from 'three';
 import * as banter from './banter.js';
 import { say } from './facts.js';
 import { toVec } from './geo.js';
+import * as scenes from './scenes.js';
+import { Thief } from './thief.js';
 
 const FLIGHT = 0.62; // seconds for food to get across the room
 
@@ -20,12 +22,17 @@ const pick = (list) => list[Math.floor(Math.random() * list.length)];
 // Where everyone sits, around the two countries in the middle. The last is for showing off.
 const SEATS = [[-1, -0.75], [1, -0.75], [-0.9, 0.7], [0.9, 0.7], [0, -1.35]];
 
+// Where the bites go, across and down, and how big they are. All as percentages.
+const BITES = [[88, 22, 27], [90, 62, 29], [58, 20, 30], [55, 78, 32], [24, 45, 45]];
+
 export class Party {
   constructor({ treats, fights, truces, layer, caption, panel, card, canvas, camera, globe, calm, sounds, announce, onHit }) {
     Object.assign(this, { fights, layer, caption, panel, card, canvas, camera, globe, calm, sounds, announce, onHit });
     this.byCountry = Map.groupBy(treats, (t) => t.country);
     this.truces = new Map(truces.map((t) => [[t.one, t.other].sort().join('|'), t.how]));
     this.seen = new Map();
+    this.last = null; // what happened at the last party
+    this.next = null; // set this to choose what happens at the next one
     this.taught = 0; // how many times we've said that you can throw things
     this.scratch = new THREE.Vector3();
     this.facing = new THREE.Vector3();
@@ -43,6 +50,7 @@ export class Party {
     this.clock = 0;
     this.guest = null;
     this.fighting = null;
+    this.thief = null;
   }
 
   // 'quiet' means there's a real war or occupation between them: compare sizes and leave it there.
@@ -50,7 +58,7 @@ export class Party {
   between(a, b) { return this.truces.get([a.name, b.name].sort().join('|')) ?? null; }
 
   get active() { return this.guest !== null; }
-  get busy() { return this.script.length > 0 || Boolean(this.fighting); }
+  get busy() { return this.script.length > 0 || Boolean(this.fighting || this.thief); }
 
   // ---------- Who's coming, and what they're bringing ----------
 
@@ -75,7 +83,7 @@ export class Party {
       const sides = f.countries.split(';');
       return pairs.filter(([a, b]) => sides.includes(a.name) && sides.includes(b.name)).flatMap(([a, b]) => {
         const [ta, tb] = [a, b].map((c) => this.menu(c).find((t) => t.mood === 'fight'));
-        return ta && tb ? [{ a, b, ta, tb, words: [f.caption] }] : [];
+        return ta && tb ? [{ a, b, ta, tb, words: [f.caption], famous: true }] : [];
       });
     });
     if (famous.length) return pick(famous);
@@ -131,16 +139,16 @@ export class Party {
       }
       then(beat * 1.3, () => this.tell(banter.alone(guest)));
     } else {
-      // Does it kick off? Always if they've had the same idea. Otherwise, only sometimes.
       const [a, b] = row ? [row.a, row.b].map((c) => everyone.find((i) => i.country === c))
         : [everyone[1], everyone.at(-1) === everyone[1] ? everyone[0] : everyone.at(-1)];
-      const friends = a && b && this.between(a.country, b.country);
-      const edible = a?.treat.kind === 'food' && b?.treat.kind === 'food';
-      if (edible && !friends && !this.calm() && (row || Math.random() < 0.6)) {
-        then(beat, () => { this.tell(row ? row.words : banter.challenge(b.country)); this.throwFood(b, a); });
-        then(0.95, () => { this.tell(banter.fight(), true); this.fighting = { a, b, left: 17, wait: 0, glass: 8 }; });
-        then(3.4, () => this.tell(banter.draw()));
-      } else then(beat * 1.1, () => { this.tell(banter.shared()); if (everyone.length > 1) this.throwFood(everyone[1], everyone[0], { gently: true }); });
+      const edible = everyone.filter((i) => i.treat.kind === 'food');
+      const rivals = edible.includes(a) && edible.includes(b) && !this.between(a.country, b.country);
+      const truce = everyone.some((i) => everyone.some((j) => this.between(i.country, j.country)));
+      const able = scenes.possible({ edible, everyone, rivals, truce, calm: this.calm() });
+      const scene = able.includes(this.next) ? this.next : scenes.choose(able, { famous: row?.famous, last: this.last });
+      this.next = null;
+      this.last = scene;
+      scenes.SCENES[scene]?.({ party: this, then, beat, a, b, edible, everyone, challenge: row ? row.words : banter.challenge(b?.country ?? host) });
 
       const marvel = this.choose(this.menu(host, 'other')) ?? this.choose(this.menu(guest, 'other'));
       if (marvel && (wide || everyone.length < 3) && Math.random() < 0.65) {
@@ -324,7 +332,7 @@ export class Party {
 
   // A tap. You get to join in.
   play(item) {
-    if (!item.landed) return;
+    if (!item.landed || item.gone) return;
     this.sounds.wake();
     if (item.treat.kind !== 'food') { // too precious to throw, but it'll do you a twirl
       item.spin += 26;
@@ -332,7 +340,7 @@ export class Party {
       this.sounds.chime(Math.floor(Math.random() * 8));
       return;
     }
-    const others = this.items.filter((i) => i !== item && i.landed && i.country !== item.country);
+    const others = this.items.filter((i) => i !== item && i.landed && !i.gone && i.country !== item.country);
     if (!others.length || (!this.calm() && Math.random() < 0.15)) { this.throwAtYou(item); return; }
     const target = pick(others);
     const gently = Boolean(this.between(item.country, target.country)) || this.calm();
@@ -349,9 +357,9 @@ export class Party {
     return box;
   }
 
-  throwFood(from, to, { gently = false, answer = false } = {}) {
+  throwFood(from, to, { gently = false, answer = false, hush = false } = {}) {
     if (!from?.box || !to?.box) return;
-    this.flying.push({ from, to, gently, answer, age: 0, time: FLIGHT * random(0.85, 1.2) * (gently ? 1.3 : 1), arc: random(90, 210), spin: gently ? 0.6 : random(-9, 9), box: this.projectile(from) });
+    this.flying.push({ from, to, gently, answer, hush, age: 0, time: FLIGHT * random(0.85, 1.2) * (gently ? 1.3 : 1), arc: random(90, 210), spin: gently ? 0.6 : random(-9, 9), box: this.projectile(from) });
   }
 
   // Straight out of the screen, and down the glass.
@@ -361,12 +369,46 @@ export class Party {
     this.flying.push({ from, glass: [w * (this.wide ? random(0.2, 0.5) : random(0.35, 0.65)), h * random(0.25, 0.45)], age: 0, time: 0.5, arc: 0, spin: random(-4, 4), box: this.projectile(from) });
   }
 
-  say(item, words) {
+  say(item, words, milliseconds = 1000) {
+    if (!item.box) return;
     item.box.querySelector('q')?.remove();
     const bubble = document.createElement('q');
     bubble.textContent = words;
     item.box.append(bubble);
-    setTimeout(() => bubble.remove(), 1000);
+    setTimeout(() => bubble.remove(), milliseconds);
+  }
+
+  // ---------- Getting eaten, and getting pinched ----------
+
+  get mouthfuls() { return BITES.length; }
+
+  bite(item) {
+    if (!item.box) return;
+    item.bites = (item.bites ?? 0) + 1;
+    item.gone = item.bites >= BITES.length;
+    item.food.style.mask = BITES.slice(0, item.bites).map(([x, y, r]) => 'radial-gradient(circle at ' + x + '% ' + y + '%, transparent ' + r + '%, #000 ' + (r + 1) + '%)').join(',');
+    item.food.style.maskComposite = 'intersect';
+    item.squashing += 5;
+    this.crumbs(item.at, item.treat.emoji, 3);
+    this.sounds.munch();
+  }
+
+  steal(item) {
+    if (!item.box) return;
+    const { clientWidth: w } = this.canvas;
+    this.sounds.wriggle();
+    this.thief = new Thief({
+      layer: this.layer, item, way: item.at[0] < w / 2 ? -1 : 1, size: this.wide ? 1 : 0.7,
+      onGrab: () => { item.gone = true; this.sounds.gulp(); this.say(item, banter.retort()); },
+    });
+  }
+
+  // There's always another one, so that you never run out of things to throw.
+  restock(item) {
+    if (!item.box) return;
+    Object.assign(item, { gone: false, bites: 0, squash: 0, squashing: 11 });
+    item.food.style.mask = '';
+    this.sounds.chime(3);
   }
 
   crumbs(at, emoji, count) {
@@ -397,17 +439,19 @@ export class Party {
     const f = this.fighting;
     if (f && (f.wait -= dt) <= 0) {
       // It starts with the two of them. Then everybody piles in.
-      const all = this.items.filter((i) => i.landed && i.treat.kind === 'food');
+      const all = this.items.filter((i) => i.landed && !i.gone && i.treat.kind === 'food');
       const pairs = all.flatMap((a) => all.filter((b) => a.country !== b.country && !this.between(a.country, b.country)).map((b) => [a, b]));
-      const main = Math.random() < (f.left > 11 ? 1 : 0.45);
-      const [from, to] = main ? (f.left % 2 ? [f.a, f.b] : [f.b, f.a]) : pick(pairs);
-      if (f.left === f.glass) this.throwAtYou(from);
+      const main = Math.random() < (f.thrown < 6 ? 1 : 0.45) || !pairs.length;
+      const [from, to] = main ? (f.thrown % 2 ? [f.a, f.b] : [f.b, f.a]) : pick(pairs);
+      if (f.thrown === f.splat) this.throwAtYou(from);
       else this.throwFood(from, to);
-      f.wait = f.left > 13 ? 0.24 : random(0.07, 0.2);
+      f.wait = f.thrown < 4 ? 0.24 : random(0.07, 0.2);
+      f.thrown++;
       if (--f.left <= 0) this.fighting = null;
     }
 
     for (const i of this.items) this.updateItem(i, dt, w, h);
+    if (this.thief && !this.thief.update(dt, w)) this.thief = null;
     this.flying = this.flying.filter((t) => this.updateThrow(t, dt, h));
     this.bits = this.bits.filter((b) => {
       b.age += dt;
@@ -447,6 +491,7 @@ export class Party {
     }
     i.at = [x, y];
     i.box.classList.toggle('landed', i.landed);
+    i.food.style.visibility = i.gone ? 'hidden' : '';
     i.box.style.transform = 'translate(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px)';
     const tall = Math.max(0.5, Math.min(1.6, 1 - i.squash));
     i.food.style.transform = 'rotate(' + i.turn.toFixed(3) + 'rad) scale(' + (scale / tall).toFixed(3) + ',' + (scale * tall).toFixed(3) + ')';
@@ -483,7 +528,7 @@ export class Party {
     this.crumbs(t.to.at, t.from.treat.emoji, 5);
     this.sounds.splat();
     this.onHit(t.to.country, 0.3);
-    if (Math.random() < 0.4 || t.answer) this.say(t.to, banter.retort());
+    if (!t.hush && (Math.random() < 0.4 || t.answer)) this.say(t.to, banter.retort());
     // Throw something at somebody, and they'll throw something back.
     if (t.answer) setTimeout(() => { if (this.items.includes(t.to)) this.throwFood(t.to, t.from); }, 420);
     return false;

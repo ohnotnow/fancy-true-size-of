@@ -166,6 +166,29 @@ export const splat = ready(() => {
   tone({ from: 260 + Math.random() * 120, to: 80, seconds: 0.13, level: 0.3 });
 });
 
+// Tumbleweed.
+export const crickets = ready(() => {
+  for (let i = 0; i < 9; i++) tone({ from: 4300, to: 4200, seconds: 0.045, level: 0.09, delay: 0.25 + Math.floor(i / 3) * 0.5 + (i % 3) * 0.06 });
+});
+
+export const munch = ready(() => {
+  for (const delay of [0, 0.07]) tone({ type: 'triangle', from: 210 + Math.random() * 80, to: 90, seconds: 0.06, level: 0.3, delay });
+  noise({ type: 'bandpass', from: 2400, to: 900, seconds: 0.14, shape: [[0.01, 0.5], [0.05, 0.08], [0.08, 0.4], [0.14, 0]], q: 1.2 });
+});
+
+export const burp = ready(() => {
+  tone({ type: 'sawtooth', from: 125, to: 62, seconds: 0.6, level: 1, slide: 0.9, wobble: 500, rate: 31 });
+});
+
+// A worm coming up through the soil, and then making a grab.
+export const wriggle = ready(() => {
+  tone({ from: 160, to: 520, seconds: 0.75, level: 0.3, slide: 0.9, wobble: 260, rate: 13 });
+});
+export const gulp = ready(() => {
+  tone({ from: 480, to: 120, seconds: 0.16, level: 0.7 });
+  tone({ from: 150, to: 620, seconds: 0.14, level: 0.5, delay: 0.12, slide: 0.5 });
+});
+
 export const fall = ready((power, seconds) => {
   tone({ from: 900 - 400 * power, to: 230 - 110 * power, seconds, level: 0.22, slide: 1 }); // a cartoon whistle
 });

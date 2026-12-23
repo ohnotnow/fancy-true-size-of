@@ -262,6 +262,8 @@ body {
   quotes: none;
   animation: hop 0.3s cubic-bezier(0.3, 1.9, 0.5, 1) both;
 }
+/* The worm. */
+#party > svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; z-index: 2; }
 /* Food in mid-air, food on the glass, and crumbs. */
 #party > span { position: absolute; left: 0; top: 0; z-index: 2; font-size: 4.2rem; line-height: 1; will-change: transform; }
 #party > span.crumb { font-size: 1.3rem; }
