@@ -59,7 +59,7 @@ Australia,🐸,Frog cake,little sponge cake with a frog face,food,Frog cake,-34.
 Australia,🥖,Conti roll,Italian style sandwich loved in Perth,food,Conti roll,-31.95 115.86,,,https://www.lifehacker.com.au/?p=929445,
 Australia,🥧,Curried scallop pie,creamy curry pie with shellfish inside,food,,-42.88 147.33,,,https://thehobartmagazine.com.au/history-of-the-tassie-scallop-pie/,
 Australia,🍜,Laksa for breakfast,spicy coconut noodle soup at the market,food,,-12.46 130.84,Malaysia;Singapore;Indonesia,share,https://www.sbs.com.au/news/article/how-eating-laksa-for-breakfast-is-uniting-this-australian-city/zaakvuf8n,
-Australia,🍫,Lamington,chocolate sponge rolled in coconut,food,Lamington,-27.47 153.03,New Zealand,,https://thespinoff.co.nz/kai/20-04-2021/trans-tasman-food-face-off-a-definitive-ruling-on-who-the-bloody-hell-owns-what,"A 2014 April Fools' story claimed New Zealand invented it. The source page has some swearing, so do not link children to it.. A friendly rivalry, but not one of our food fights"
+Australia,🍫,Lamington,chocolate sponge rolled in coconut,food,Lamington,-27.47 153.03,New Zealand,fight,https://thespinoff.co.nz/kai/20-04-2021/trans-tasman-food-face-off-a-definitive-ruling-on-who-the-bloody-hell-owns-what,"A 2014 April Fools' story claimed New Zealand invented it. The source page has some swearing, so do not link children to it.. A friendly rivalry, but not one of our food fights"
 Australia,🧊,Wombat poo,wombats do poos shaped like cubes,other,Wombat,,,,https://en.wikipedia.org/wiki/Wombat,
 Australian Indian Ocean Territories,🍢,Satay,smoky grilled sticks at Hari Raya,food,Satay,-12.12 96.90,Indonesia;Malaysia;Singapore,share,https://www.sbs.com.au/food/article/2021/11/29/you-can-try-cuisine-cocos-islands-here,"From the Cocos Islands, where cooks use coconut palm spines as skewers."
 Australian Indian Ocean Territories,🍗,Ayam panggang,grilled chicken made with coconut,food,Ayam panggang,-12.12 96.90,Indonesia;Malaysia,share,https://en.wikipedia.org/wiki/Cuisine_of_the_Cocos_(Keeling)_Islands,
@@ -162,6 +162,7 @@ Canada,🥔,Poutine râpée,big grey potato dumpling with pork inside,food,Pouti
 Canada,🍁,Pouding chômeur,sponge cake baked in maple syrup,food,Pouding chômeur,46.8 -71.2,,,https://globalnews.ca/news/3455194/18-delicious-classically-canadian-dishes-from-coast-to-coast,"Name means unemployed person's pudding, from the Great Depression."
 Canada,🫐,Saskatoon berry pie,purple pie from prairie berries,food,Amelanchier alnifolia,52.1 -106.7,,,https://www.contiki.com/six-two/article/best-canadian-foods,
 Canada,🍟,Ketchup chips,crisps that turn your fingers red,food,Canadian cuisine,,,,https://www.contiki.com/six-two/article/best-canadian-foods,Wikipedia link is a general page
+Canada,🍍,Hawaiian pizza,"pizza with pineapple, invented in Ontario",food,Hawaiian pizza,42.4 -82.2,,fight,https://thecanadianencyclopedia.ca/en/article/hawaiian-pizza,"Seen in search results only, page not opened"
 Cape Verde,🥟,Pastel,little fried pies filled with tuna,food,Cape Verdean cuisine,,,,https://www.crumbsnatched.com/cape-verdean-food-recipes/,
 Cape Verde,🌽,Cuscuz,steamed corn cake with melting butter,food,Couscous,,,,https://www.crumbsnatched.com/traditional-cape-verdean-cuscus-cuscus-de-milho/,Steamed in a clay pot called a binde.
 Cape Verde,🍌,Brinhola,banana fritters for breakfast,food,,,,,https://www.crumbsnatched.com/cape-verdean-food-recipes/,One Cape Verdean food blog.
@@ -328,6 +329,7 @@ France,🧈,Kouign-amann,flaky cake made of butter and sugar,food,Kouign-amann,4
 France,🍬,Carambar,"long, chewy caramel stick",food,Carambar,,,,https://lafillenormale.com/2017/08/23/expat-francais-les-15-aliments-qui-manquent-le-plus/,Brand name.
 France,🌯,French tacos,toasted wrap that is nothing like a taco,food,French tacos,,,,https://magazineideas.fr/la-street-food-en-france/,"Often said to come from the Lyon area, but I did not confirm that, so no place given."
 France,🐑,Landes stilt shepherds,shepherds who walked about on tall stilts,other,,44.2 -0.9,,,https://www.connexionfrance.com/news/shepherds-lived-high-life/596225,"Historic, kept alive by folk groups today."
+France,🍟,Frites,chips. Belgium says they are Belgian,food,French fries,,Belgium,fight,https://www.brusselstimes.com/1140924/fry-me-a-river-the-sizzling-debate-on-the-origin-of-belgian-fries,
 French Guiana,🍩,Dizé milé,sugary doughnut filled with custard,food,Dizé milé,,,,https://en.wikipedia.org/wiki/Diz%C3%A9_mil%C3%A9,Source read only as a search extract
 French Guiana,🍲,Bouillon d'awara,bright orange palm fruit stew at Easter,food,Awara broth,,,,https://www.france.fr/fr/article/un-avant-gout-des-specialites-culinaires-de-guyane/,
 French Guiana,🫐,Wassaï juice,"purple palm berry juice, thick as cream",food,French Guianan cuisine,,Brazil,,https://la1ere.franceinfo.fr/culture/traditions?page=8&r=guyane,Known as açaí in Brazil. Wikipedia link is a general page
@@ -419,7 +421,7 @@ Hungary,🍫,Túró Rudi,chocolate bar with soft cheese inside,food,Túró Rudi,
 Hungary,🫓,Lángos,hot fried bread to eat after a swim,food,Lángos,,Slovakia;Romania,,https://www.onewaytkt.com/blog/budapest-food-guide,
 Hungary,🥐,Pogácsa,"small savoury scone, good for journeys",food,Pogača,,Slovakia,,https://budapestawaits.com/must-try-hungarian-foods/,
 Hungary,🚂,Gyermekvasút,a real railway run by children,other,Budapest Children's Railway,47.5 19.0,,,https://en.wikipedia.org/wiki/Budapest_Children's_Railway,Ages 10 to 14. An adult drives the train.
-Iceland,🌭,Pylsa með öllu,hot dog with everything on,food,Hot dog variations,,,,https://guidetoiceland.is/history-culture/food-in-iceland,
+Iceland,🌭,Pylsa með öllu,hot dog with everything on,food,Hot dog variations,,,fight,https://guidetoiceland.is/history-culture/food-in-iceland,
 Iceland,🍩,Kleina,twisted little doughnut,food,Klenät,,Norway;Denmark;Sweden,,https://www.iceland-hotel-stays.com/blog/icelandic-sweets-and-snacks-what-travellers-should-try/,
 Iceland,🐟,Harðfiskur,chewy dried fish you eat as a snack,food,Stockfish,,Faroe Islands;Norway,,https://www.voguescandinavia.com/articles/iceland-food-culture,
 Iceland,🐦,Puffling patrol,children help lost baby puffins to the sea,other,Puffin,63.4 -20.3,,,https://www.cbsnews.com/news/a-childrens-puffin-rescue-squad-heimaey-island-iceland/,No puffin emoji exists.
@@ -551,7 +553,7 @@ Malawi,🍌,Zitumbuwa,banana fritters,food,,,Zambia,,https://www.encounterstrave
 Malawi,🍩,Mandasi,"fried dough balls, lovely with tea",food,Mandazi,,Kenya; Tanzania; Uganda,,https://yochale.com/most-delicious-foods-from-malawi,
 Malawi,🥤,Thobwa,sweet and sour maize drink,food,Malawian cuisine,,Tanzania,,https://www.encounterstravel.com/blog/the-best-things-to-eat-and-drink-in-malawi,Lightly fermented but drunk as a soft drink
 Malawi,🎲,Bawo,board game with pits and seeds,other,Bao (game),,Tanzania; Kenya,,https://malawiplus.com/bawo/,Not food
-Malaysia,🥞,Apam balik,folded pancake with peanuts and sweetcorn,food,List of Malaysian dishes,,Singapore;Indonesia;Brunei,,https://en.wikipedia.org/wiki/List_of_Malaysian_dishes,"Goes by other names next door, such as martabak manis. Seen in search results only, page not opened"
+Malaysia,🥞,Apam balik,folded pancake with peanuts and sweetcorn,food,List of Malaysian dishes,,Singapore;Indonesia;Brunei,fight,https://en.wikipedia.org/wiki/List_of_Malaysian_dishes,"Goes by other names next door, such as martabak manis. Seen in search results only, page not opened"
 Malaysia,🍔,Ramly burger,street burger wrapped up in an egg,food,Ramly Group,3.14 101.69,Singapore;Brunei,,https://en.wikipedia.org/wiki/List_of_Malaysian_dishes,"The egg wrap and the shared list are from general knowledge. Seen in search results only, page not opened"
 Malaysia,🍜,Sarawak laksa,"prawn noodles in coconutty, spicy soup",food,Sarawakian cuisine,1.56 110.35,,,https://en.wikipedia.org/wiki/Sarawakian_cuisine,"Seen in search results only, page not opened"
 Malaysia,🍦,Roti ais krim,ice cream in bread from the roti man,food,,,Singapore,,https://thesmartlocal.com/read/childhood-snacks-malaysia/,
